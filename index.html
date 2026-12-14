@@ -912,6 +912,46 @@ body.three-live .routeBody button.leadStop{position:relative;width:100%;backgrou
  .routeBody section{margin-top:10px}
 }
 body.three-live .routeBody .destinations button:only-child{grid-column:1/-1}
+body.three-live #bank .cash{
+ border:0;background:transparent;box-shadow:none;padding:0;min-height:30px;cursor:pointer;color:var(--green)
+}
+#bank .cash:after{content:'›';color:#aad5ca;font-size:17px}
+#bank .cash:focus-visible{outline:2px solid #fdb776}
+body.three-live dialog.bankDialog{width:min(94vw,480px);max-height:94dvh;padding:14px;overflow:auto}
+.bankDialog>.row{position:sticky;top:-14px;background:#131e2e;padding-block:6px;z-index:1}
+.bankDialog .close{height:42px;width:42px}
+.bankPage header{background:linear-gradient(110deg,#184347,#1c273c);border-radius:12px;padding:12px;margin:6px 0}
+.bankPage small{letter-spacing:1.4px;font-weight:850;color:#8fe6d6}
+.bankPage strong{display:block;font-size:22px;margin-top:3px}
+.cashLine{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
+.cashLine b{white-space:nowrap}
+.cashLine.balance{color:#8de6cd;font-weight:800}
+.cashLine+.cashLine.balance{border-top:1px dashed #718499;margin-top:4px}
+.bankPage p,.books .moneyTrail p{font-size:13px;color:#becfe0;line-height:1.4;margin:8px 0}
+.cashPreview,.outsideFunds{background:#0d1828;border-radius:10px;padding:10px;margin-top:8px}
+.cashPreview b{color:#ffbe7b;font-size:14px}
+.cashPreview p{margin:4px 0 0}
+.bankPage nav{display:flex;gap:6px}
+.bankPage nav button{flex:1;min-height:44px}
+.moneyTrail{margin:5px 0;background:#142937;border-radius:10px;font-size:13px}
+.moneyTrail summary{cursor:pointer;color:#99edd5;font-weight:800;padding:11px;line-height:1.4}
+.moneyTrail[open]{padding:0 11px 8px}
+.moneyTrail[open] summary{padding-inline:0}
+.moneyTrail .cashLine{font-size:13px;padding-block:4px}
+@media(max-height:450px){
+ .bankPage header{padding:8px}
+ .bankPage strong{font-size:17px}
+ .bankPage .cashLine{padding:4px 0}
+}
+@media(max-height:450px) and (min-width:520px){
+ body.three-live dialog.bankDialog{width:min(95vw,780px);padding:8px 12px}
+ .bankDialog>.row{top:-8px;padding:0}
+ .bankPage{display:grid;grid-template-columns:1.1fr 1fr;column-gap:16px;align-items:start}
+ .bankPage header{grid-area:1/1}
+ .bankPage .cashRows{grid-area:2/1/5/2}
+ .bankPage .outsideFunds,.bankPage .cashPreview,.bankPage>p:not(.outsideFunds){grid-column:2;margin-block:4px;font-size:12px}
+ .bankPage nav{grid-column:1/-1}
+}
 body.three-live.pitching main>:not(#game){visibility:hidden}
 #pitchTable{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:flex-end;background:linear-gradient(90deg,transparent 35%,#080e1a99);color:#fff8eb;pointer-events:auto}
 #pitchTable[hidden]{display:none}
@@ -2557,7 +2597,7 @@ body.three-live #modal.screening{display:block}
 <div id="brand"><canvas id="logo" aria-label="Ad Tycoon • Ad Tycoon"></canvas></div>
 <div id="day" class="box"><i data-icon="sun"></i><span id="date"></span></div>
 <button id="race"><i data-icon="cup"></i><span id="raceName">Daily Rush</span></button><div id="tools"><button class="square" id="audio" aria-label="Turn sound on"></button><button class="square" id="help" aria-label="Game guide and settings"><i data-icon="gear"></i></button></div>
-<div id="bank" class="box"><div class="label">Cash on hand</div><div class="cash"><i data-icon="money"></i><span id="cash"></span></div>
+<div id="bank" class="box"><div class="label">Cash on hand</div><button class="cash" id="cashDesk" aria-label="View cash statement" onclick="cashDesk()"><i data-icon="money"></i><span id="cash"></span></button>
 <button id="saveFor" hidden></button><div class="row stat line">Revenue<b id="sales"></b></div><div class="row stat">Last profit<b id="profit"></b></div></div>
 <div id="goal" tabindex="0" role="button" aria-label="View milestones" class="box"><div class="label"><i data-icon="cup"></i><span id="stage">Next office</span></div><div id="objective"></div><div class="track"><div class="fill" id="fill"></div></div><div id="progress"></div></div>
 <button id="brief" class="box" hidden></button><div id="location"><i data-icon="pin"></i><span id="place"></span></div>
@@ -3350,7 +3390,7 @@ function switchLabel(id){
  const fee=id&&!state.lines?.includes(id)?300:0
  if(state.cash<fee+25)return false
  state.homeBrand||={...state.brand}
- if(fee){(state.lines||=[]).push(id);state.cash-=fee}
+ if(fee){(state.lines||=[]).push(id);bankMove('Label launch',-fee)}
  state.label=id
  state.brand=id?{...houseLabels[id-1],design:id-1}:{...state.homeBrand}
  autoBudget();modal.close();update();chime()
@@ -3491,6 +3531,68 @@ function decodeCareer(raw){
    delete s.receiptsV1
  }
  return s
+}
+// Purchases and independent jobs happen before settlement. Ad fees already
+// live in state.fee, so keep those out of the extra transactions below.
+function bankMove(label,amount){
+ if(!amount)return
+ ;(state.movements||=[]).push([label,amount])
+ state.cash+=amount
+}
+function bankMorning(){
+ const entries=(state.movements||[]).slice()
+ const shift=state.job?.fee||0,deal=(state.fee||0)-shift
+ if(shift)entries.push([crewNames[state.job.member]+' shift',-shift])
+ if(deal)entries.push(['Deal paid up front',-deal])
+ return {start:state.cash-entries.reduce((sum,e)=>sum+e[1],0),entries,client:state.clientFunds}
+}
+function closeBank(r,book){
+ const add=(name,n)=>{if(n)book.entries.push([name,n])}
+ // Sales less production costs before spend and any prepaid shift or deal.
+ add('Sales less goods & shipping',r.profit+r.fee+r.spend)
+ add('Ad spend',-r.spend)
+ add('Repeat profit',r.repeat?.profit)
+ add('Pop-up receipts',r.pop?.receipts)
+ if(r.brief?.won)add('Mina’s bonus',r.brief.pay)
+ add('Tour sponsor',r.tour?.fee)
+ add('Milestone rewards',r.rewards)
+ book.end=state.cash
+ r.bank=book
+ delete state.movements
+ delete state.clientFunds
+}
+function cashLines(book){
+ const end=book.end??state.cash
+ const line=(label,n,kind='')=>'<div class="cashLine '+kind+'"><span>'+label+'</span><b>'+ (kind?currency(n):plusCash(n))+'</b></div>'
+ const c=book.client
+ return '<div class="cashRows">'+line('Starting cash',book.start,'balance')+
+   book.entries.map(([name,n])=>line(String(name).replaceAll('&','&amp;').replaceAll('<','&lt;'),n)).join('')+
+   line(book.end==null?'Available now':'Closing cash',end,'balance')+'</div>'+
+   (c?'<p class="outsideFunds">'+currency(c.spend)+' ad spend and '+plusCash(c.profit)+' profit belong to the client. '+(c.fee?'Only your '+currency(c.fee)+' fee reached your bank.':'No fee earned. Your cash was safe.')+'</p>':'')
+}
+function cashCaption(book){
+ const delta=(book.end??state.cash)-book.start
+ return delta?'Cash '+plusCash(delta):'Cash unchanged'
+}
+function cashDetails(r){
+ return r.bank?'<details class="moneyTrail"><summary>'+cashCaption(r.bank)+' · See breakdown</summary>'+cashLines(r.bank)+'</details>':''
+}
+function cashDesk(index=state.log.length){
+ if(running||state.dispatch||state.mid||state.report)return
+ const today=index===state.log.length,r=state.log[index],book=today?bankMorning():r?.bank
+ if(!book)return
+ const budget=Math.min(firstPitch()?100:state.budget,state.cash)
+ const preview=today&&state.cash>=25?'<section class="cashPreview"><b>What if the ads sell nothing?</b><p>'+currency(budget)+' in ads would leave '+currency(state.cash-budget)+'. '+(state.cash-budget<25?'Keep $25 for another try.':'You could still run another ad.')+'</p></section>':''
+ const info=today?'Ad spend comes out at close. This estimate excludes bonuses and other sales.':
+   currency(dailySales(r))+' in sales left '+plusCash(operatingProfit(r))+' operating profit after costs. Bonuses and upgrades change cash separately.'
+ const back=state.log[index-1]?.bank
+ panel('Cash statement','<div class="bankPage"><header><small>DAY '+(today?state.day:r.day)+' / '+(today?'IN PROGRESS':'CLOSED')+'</small><strong>'+cashCaption(book)+'</strong></header>'+
+   cashLines(book)+preview+'<p>'+info+'</p>'+
+   '<nav>'+(back?'<button id="bankPrev">← Day '+state.log[index-1].day+'</button>':'')+
+   (!today?'<button id="bankNext">'+(index+1===state.log.length?'Today':'Day '+state.log[index+1].day)+' →</button>':'')+'</nav></div>')
+ modal.classList.add('bankDialog')
+ if($('bankPrev'))$('bankPrev').onclick=()=>cashDesk(index-1)
+ if($('bankNext'))$('bankNext').onclick=()=>cashDesk(index+1)
 }
 const events=[
 ['Normal demand','A steady day. Watch how much each sale costs.'],
@@ -3997,7 +4099,7 @@ function signLead(i,path,day){
  const fee=path==='teach'?leadOffers[i][1]:0
  state.leadDeals||={}
  state.leadDeals[i]={path,day,fee}
- state.cash+=fee;state.bonus+=fee
+ bankMove(crewNames[i]+' teaching fee',fee);state.bonus+=fee
  update()
  return true
 }
@@ -4110,7 +4212,7 @@ function installLounge(i){
  if(!canDecorate()||!q||q.active||q.lock||q.gap)return false
  if(!q.owned){
    state.furniture=[...(Array.isArray(state.furniture)?state.furniture:[]),i]
-   state.cash=q.left;autoBudget()
+   bankMove('Office lounge',-q.price);autoBudget()
  }
  state.lounge=i;update();chime()
  return true
@@ -4399,6 +4501,7 @@ const missions=[
 ['Full house','Sell 50 caps in one day',500,()=>Math.max(0,...state.log.map(r=>r.units)),50],
 ['Scale up','Clear $5K profit in one day',1000,()=>Math.max(0,...state.log.map(r=>r.profit)),5000]]
 function settle(parts,action){
+const book=bankMorning()
 let r={...totals(parts),label:state.label||0,day:state.day,parts:merge(parts),action,planned:state.budget,audience:state.audience,offer:state.offer,margin:margin(),goods:sum(parts,'units')*cost(),story:state.story,fee:state.fee||0,prizes:[],previous:level()}
 if(r.day===1)r.openingCash=state.cash
 r.sets=groupTotals(parts,r.fee);r.optimize=state.optimize||'sales';r.exclude=!!state.exclude&&state.audience!==2;r.share=state.splitPct||50;r.plan=activeAds().map((ad,i)=>({ad,percent:planMix()[i]}));r.target=state.target||margin();r.rushFee=parts.reduce((n,p)=>n+(p.rushFee||0),0);r.goods+=r.rushFee;r.profit-=r.fee
@@ -4441,7 +4544,8 @@ let prevOrders=buyerCount();state.log.push(r);
 if(r.job&&r.profit>0&&crewRecord(r.job.member).wins===3)r.promotion=crewNames[r.job.member]+' promoted · Open Team for a rival offer'
 if(deskRank()>oldDesk)r.install=deskRewards[deskRank()]+' installed'
 if(prevOrders<100&&prevOrders+r.units>=100)r.audienceUnlock=true
-if(!state.rush)missions.forEach(([title,desc,reward,progress,target],i)=>{if(!state.earned.includes(i)&&progress()>=target){state.earned.push(i);state.cash+=reward;state.bonus+=reward;r.prizes.push(title+' +'+currency(reward))}})
+if(!state.rush)missions.forEach(([title,desc,reward,progress,target],i)=>{if(!state.earned.includes(i)&&progress()>=target){state.earned.push(i);r.rewards=(r.rewards||0)+reward;state.cash+=reward;state.bonus+=reward;r.prizes.push(title+' +'+currency(reward))}})
+closeBank(r,book)
 if(state.lesson==='launch'){state.lesson=activeAds().length>1?'launch2':'test';state.budget=100*Math.max(2,activeAds().length)}
 else if(state.lesson==='launch2')state.lesson='read'
 state.mid=null;state.noonMix=null;state.rivalSet=-1;state.story='';state.fee=0;delete state.job;delete state.callTerms;state.day++;state.report=true
@@ -5055,7 +5159,7 @@ function settleTour(r){
  r.tour={city:t.city,tier:t.tier,days:t.days,profit:t.profit,detail:v.detail,won}
  if(t.days<2)return
  if(won){
-   state.cash+=b.fee;state.bonus+=b.fee
+   r.tour.fee=b.fee;state.cash+=b.fee;state.bonus+=b.fee
    if(passport()===5)r.prizes.push('World tour complete · All three prints framed in gold')
    r.prizes.push(destinations[t.city][0]+' sponsor +'+currency(b.fee)+' · '+(t.tier?'Gold frame':'Print')+' at the bar')
  }
@@ -5318,7 +5422,7 @@ function empireMenu(){
 }
 function acquireAgency(i){
  if(!canTrade()||![0,1].includes(i)||state.takeover||state.revenue<250000||state.cash<75025)return false
- state.takeover=rivalCard(i).name;state.cash-=75000;autoBudget();update();modal.close()
+ state.takeover=rivalCard(i).name;bankMove('Agency acquisition',-75000);autoBudget();update();modal.close()
  window.adTycoon3D?.celebrate?.();chime();notice(state.takeover+' joined the group')
  return true
 }
@@ -5354,7 +5458,7 @@ function exportMenu(){
 }
 function toggleExports(){
  if(state.tour||!canTrade()||state.revenue<1000000||!state.ports&&state.cash<80025)return false
- if(!state.ports){state.cash-=80000;state.ports=true}
+ if(!state.ports){bankMove('International expansion',-80000);state.ports=true}
  state.exporting=!state.exporting
  autoBudget();update();modal.close();chime()
  window.adTycoon3D?.celebrate?.()
@@ -5413,6 +5517,7 @@ document.querySelectorAll('main button').forEach(b=>{b.disabled=running;b.classL
 for(let id of ['creative','team','shop','minus','plus','amount','run']){
 $(id).disabled=running||lock&&id!=='run'||!!lesson&&lesson[2]!==id
 }
+$('cashDesk').disabled=!!(running||state.mid||state.dispatch||state.report)
 $('minus').disabled||=state.budget<=25;$('plus').disabled||=state.budget>=Math.min(state.cash,100000)
 $('runtext').textContent=running?'Live…':lastChance()?'Call':state.cash<25?'Restart':lock?'Resume':'Launch'
 $('skip').hidden=running||!lesson
@@ -5468,7 +5573,7 @@ function buy(team,i){
  if(!q||q.gap||q.owned)return
  const game=window.adTycoon3D
  if(game?.director?.store)game.director.finish()
- state.cash=q.left
+ bankMove((team?'Hire ':'')+q.name,-q.price)
  if(state.wish?.team===team&&state.wish.i===i)delete state.wish
  ;(team?state.staff:state.shop).push(i)
  autoBudget();update();chime();modal.close()
@@ -6134,7 +6239,7 @@ function rescuePay(i){
   const {rows,margin,name}=rescueJob(),correct=rows[i].profit>rows[1-i].profit
   state.rescue=true
   if(correct){
-    state.cash+=300;state.bonus+=300;state.report=false
+    bankMove('Emergency job',300);state.bonus+=300;state.report=false
     state.lesson='free';state.budget=100;setLine([1]);state.offer=0
     state.optimize='sales';state.exclude=false;state.audience=0;state.rivalSet=-1
     state.target=null;state.fatigue.fill(0)
@@ -6184,7 +6289,7 @@ function closingTime(r){
     '<h2>'+((r.pop||r.repeat)&&!out?'Ads · ':'')+(out?'Out of cash':r.profit===0?'Broke even':currency(Math.abs(r.profit))+(r.profit>0?' profit':' loss'))+'</h2>'+
     '<div class="terms">'+row('Sales',currency(r.rev))+row('Product & shipping',currency(-(r.goods-(r.deal?.each||0)*r.units)))+row('Advertising',currency(-r.spend))+
     (r.job?row(crewNames[r.job.member]+' · '+crewTitle(r.job),'−'+currency(r.job.fee)):'')+
-    (r.deal?row(r.deal.name+' · '+dealPrice(r.deal),currency(-r.deal.total)):r.fee>(r.job?.fee||0)?row('One-day deal','−'+currency(r.fee-(r.job?.fee||0))):'')+(out?row('Net result',plusCash(r.profit)):'')+'<p>'+sale+'</p></div>'+
+    (r.deal?row(r.deal.name+' · '+dealPrice(r.deal),currency(-r.deal.total)):r.fee>(r.job?.fee||0)?row('One-day deal','−'+currency(r.fee-(r.job?.fee||0))):'')+(out?row('Net result',plusCash(r.profit)):'')+'<p>'+sale+'</p></div>'+cashDetails(r)+
     (r.deal?'<p class="billResult">'+dealResult(r)+'</p>':'')+briefResult(r)+(r.sets?'<div class="proof">'+r.sets.map(p=>row(audiences[p.audience],plusCash(p.profit)+' profit')).join('')+'</div>':'')+
     (r.label&&r.units?'<p>'+houseLabels[r.label-1].name+' review · '+(r.rushFee?'“Box looks like it ran here.” −2%':'“Arrived before my alarm.” +2%')+' purchase chance</p>':'')+cupReceipt(r)+tourReceipt(r)+repeatResult(r)+popResult(r)+leagueResult(r)+fieldSummary(r)+supplyResult(r)+(r.job?'<p>'+jobResult(r)+'</p>':'')+(raceOpponent()?badge(verdict()||pace(r.day)):'')+spotReport(r)+(prize.length?'<p class="earned">'+prize.join(' · ')+'</p>':'')+
     (!out&&r.parts?.length?'<button id="reviewOrders" onclick="adTycoon3D.freight.line.review()">Compare orders by ad</button>':'')+
@@ -6547,10 +6652,11 @@ function submitAccount(index,day,plan){
   state.pitchDay=day
   const won=r.qualified&&r.profit>=a.target,perfect=won&&r.profit===a.best
   const fee=won?a.fee:0
+  state.clientFunds={spend:r.spend,profit:r.profit,fee}
   if(won){
     state.accounts||=[]
     state.accounts.push({day,fee,profit:r.profit,spend:r.spend,units:r.units,perfect})
-    state.bonus+=fee;state.cash+=fee
+    state.bonus+=fee;bankMove('Client pitch fee',fee)
     if(perfect)state.reshoots=(state.reshoots||0)+1
   }
   save()
@@ -6717,7 +6823,7 @@ function orderPop(day,i,tier,qty){
   if(!Number.isInteger(qty)||qty<1||qty>5000)return false
   const bill=qty*popGoods[i].cost
   if(state.cash-bill<25)return false
-  state.cash-=bill
+  bankMove('Pop-up stock',-bill)
   state.popup={i,qty,left:qty,tier,start:day,gross:0}
   autoBudget()
  }
@@ -6790,7 +6896,7 @@ function dressFounder(id){
  const q=styleQuote(id)
  if(!canDress()||!q||q.blocked)return false
  state.look=id
- if(q.fee){state.tailored=true;state.cash=q.left;autoBudget()}
+ if(q.fee){state.tailored=true;bankMove('Tailoring',-q.fee);autoBudget()}
  if(state.room)state.room.wearing=false
  update()
  return true
