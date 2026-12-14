@@ -2691,6 +2691,51 @@ function deskProgress(){
  const rank=deskRank(),wins=state.log.filter(r=>r.profit>0).length
  return badge(deskRewards[rank]+' · '+wins+' profitable days')+(rank===4?'':'<p>Earn '+deskRewards[rank+1]+' after '+[1,3,6,10][rank]+' profitable days. Losses never erase progress.</p>')
 }
+
+// A house shares cash, equipment, audience pools and creative fatigue.
+// Old sales belong to the original label, even after changing the display.
+const houseLabels=[
+ {name:'Nine Lives',product:'PurrPod',color:'#ff9169',promise:'Nap on your terms.',extra:-3,fit:'Simple seams save $3 each. Broad appeal.'},
+ {name:'Bear Mail',product:'Hug Parcel',color:'#e7aa52',promise:'A hug for the road.',extra:2,fit:'Gift wrap costs $2 more. Gift shoppers +20%, flyers −20%.'},
+ {name:'Pond Club',product:'Mute Button',color:'#52d6a4',promise:'Out of office. On the couch.',extra:1,fit:'Cooling lining costs $1 more. Remote workers +20%, wellness −20%.'}
+]
+function labelCost(){return state.rush||!state.label?0:houseLabels[state.label-1].extra}
+function labelHistory(id){return state.log.filter(r=>(r.label||0)===id)}
+function labelTrust(id){
+ if(!id)return 0
+ const reviews=labelHistory(id).filter(r=>r.units).slice(-3)
+ return reviews.reduce((n,r)=>n+(r.rushFee?-1:1),0)
+}
+function canTrade(){return !state.rush&&!tut()&&!state.mid&&!running&&!state.report&&!state.dispatch&&level()>=1}
+function labelShop(){
+ if(!canTrade())return
+ const home=state.homeBrand||state.brand
+ const cards=[home,...houseLabels].map((b,id)=>{
+   const rows=labelHistory(id),active=(state.label||0)===id
+   const fee=id&&!state.lines?.includes(id)?300:0
+   const title=String(b.name).replaceAll('&','&amp;').replaceAll('<','&lt;')
+   const profit=sum(rows,'profit')
+   const unit=margin()+labelCost()-(id?b.extra:0)
+   return option(title,active?'Selling':fee?'Launch · $300':'Switch free',
+     (id?b.fit:'Original '+designs[designId(home)].name+' design.')+' '+currency(unit)+' margin now.<br>'+currency(sum(rows,'rev'))+' sales · '+plusCash(profit)+' operating profit'+(id?' · '+(labelTrust(id)*2)+'% trust effect':''),
+     'switchLabel('+id+')',active,active||state.cash<fee+25)
+ }).join('')
+ panel('Brand house','<p>Run one label per day. Share cash, equipment and ad fatigue. Each launch costs $300 once. Keep $25 for ads.</p>'+cards+
+ '<p>New labels earn 2% more chance of a sale per clean shipping day. Rush fees count against you. Last three days with orders count.</p>'+button('Back to office','modal.close()',false))
+}
+function switchLabel(id){
+ if(!canTrade()||!Number.isInteger(id)||id<0||id>3||id===(state.label||0))return false
+ const fee=id&&!state.lines?.includes(id)?300:0
+ if(state.cash<fee+25)return false
+ state.homeBrand||={...state.brand}
+ if(fee){(state.lines||=[]).push(id);state.cash-=fee}
+ state.label=id
+ state.brand=id?{...houseLabels[id-1],design:id-1}:{...state.homeBrand}
+ autoBudget();modal.close();update();chime()
+ window.adTycoon3D?.celebrate?.()
+ notice(state.brand.name+' · '+currency(margin())+' before ads')
+ return true
+}
 // Slots 0–2 retain their saved-game ids. These are NapCap simulation parameters.
 const groups=[
  {name:'Broad',cpm:22,size:1,rate:1,fit:[1,1,1,1,1,1],note:'Largest reach. Let the pitch find buyers before narrowing the audience.',hook:'Open targeting'},
@@ -2886,7 +2931,7 @@ seedRound(true);settle(morning.concat(half(state.budget-sum(morning,'spend'),mor
 scores.push(state.cash)}
 }finally{state=original}
 return scores}
-const price=()=>offers[state.offer][1],cost=(offer=state.offer)=>offers[offer][2]-(specialty(4)?4:0)-(has(2)?6:0)+(eventId()===6?7:0)+orderCharge()
+const price=()=>offers[state.offer][1],cost=(offer=state.offer)=>offers[offer][2]-(specialty(4)?4:0)-(has(2)?6:0)+(eventId()===6?7:0)+orderCharge()+labelCost()
 const margin=(offer=state.offer)=>offers[offer][1]-cost(offer)
 function targetOrders(spend,sold=0,offer=state.offer){
 let remaining=Math.max(0,stock()-sold),net=margin(offer),orders=Math.ceil(spend/net)
@@ -3573,7 +3618,7 @@ if(state.offer===2&&a===1)rate*=1.06
 if(a===3&&state.offer===2)rate*=.76
 if(a===4&&state.offer===1)rate*=1.25
 if(a===6)rate*=state.offer===2?1.39:state.offer===1?1.1:.95
-rate*=designRate(a)
+rate*=designRate(a)*(state.rush?1:1+.02*labelTrust(state.label))
 if(edit)rate*=edit.buys
 if(traffic)rate*=.31
 if(exclude)rate*=1.12
@@ -3613,7 +3658,7 @@ const missions=[
 ['Full house','Sell 50 caps in one day',500,()=>Math.max(0,...state.log.map(r=>r.units)),50],
 ['Scale up','Clear $5K profit in one day',1000,()=>Math.max(0,...state.log.map(r=>r.profit)),5000]]
 function settle(parts,action){
-let r={...totals(parts),day:state.day,parts:merge(parts),action,planned:state.budget,audience:state.audience,offer:state.offer,margin:margin(),goods:sum(parts,'units')*cost(),story:state.story,fee:state.fee||0,prizes:[],previous:level()}
+let r={...totals(parts),label:state.label||0,day:state.day,parts:merge(parts),action,planned:state.budget,audience:state.audience,offer:state.offer,margin:margin(),goods:sum(parts,'units')*cost(),story:state.story,fee:state.fee||0,prizes:[],previous:level()}
 r.sets=groupTotals(parts,r.fee);r.optimize=state.optimize||'sales';r.exclude=!!state.exclude&&state.audience!==2;r.share=state.splitPct||50;r.plan=activeAds().map((ad,i)=>({ad,percent:planMix()[i]}));r.target=state.target||margin();r.rushFee=parts.reduce((n,p)=>n+(p.rushFee||0),0);r.goods+=r.rushFee;r.profit-=r.fee
 if(packedStock()){
   // Allocate standard stock first, the player's supply next, then Jules.
@@ -4287,7 +4332,7 @@ roomSync();shiftHUD();save()}
 function milestones(){
 if(running)return
 if(state.rush){raceLobby();return}
-panel('Your empire','<p>Reach $100,000 in sales in 21 days. Collect cash bonuses along the way. Office moves are free.</p>'+deskProgress()+(tut()?'':'<p>Agency league · '+state.log.filter(r=>r.match?.won).length+' medals. Pick your opponent in Ads Manager.</p>')+badge(offices[level()]+' · '+currency(state.revenue)+' in sales')+missions.map(([title,desc,amt,progress,target],i)=>'<div class="summary">'+row(title,state.earned.includes(i)?'Earned +'+currency(amt):'+'+currency(amt),'green')+'<span class="sub">'+desc+'</span><div class="track"><div class="fill" style="width:'+Math.min(100,state.earned.includes(i)?100:100*progress()/target)+'%"></div></div></div>').join('')+perkSummary()+'<p>Studio at $2K · HQ at $15K · Penthouse at $50K</p>'+button('Back to office','modal.close()'))}
+panel('Your empire','<p>Reach $100,000 in sales in 21 days. Collect cash bonuses along the way. Office moves are free.</p>'+(canTrade()?button('Brand house · Manage labels','labelShop()'):'')+deskProgress()+(tut()?'':'<p>Agency league · '+state.log.filter(r=>r.match?.won).length+' medals. Pick your opponent in Ads Manager.</p>')+badge(offices[level()]+' · '+currency(state.revenue)+' in sales')+missions.map(([title,desc,amt,progress,target],i)=>'<div class="summary">'+row(title,state.earned.includes(i)?'Earned +'+currency(amt):'+'+currency(amt),'green')+'<span class="sub">'+desc+'</span><div class="track"><div class="fill" style="width:'+Math.min(100,state.earned.includes(i)?100:100*progress()/target)+'%"></div></div></div>').join('')+perkSummary()+'<p>Studio at $2K · HQ at $15K · Penthouse at $50K</p>'+button('Back to office','modal.close()'))}
 function adjust(dir){
 if(state.lesson==='budget'){state.budget=100;state.lesson='launch'}
 else{let opts=budgets.concat(state.cash).filter(n=>n<=Math.min(state.cash,100000)).sort((a,b)=>a-b)
@@ -4850,7 +4895,7 @@ function closingTime(r){
     (r.job?row(crewNames[r.job.member]+' · '+crewJobs[r.job.member].title,'−'+currency(r.job.fee)):'')+
     (r.deal?row(r.deal.name+' · '+dealPrice(r.deal),currency(-r.deal.total)):r.fee>(r.job?.fee||0)?row('One-day deal','−'+currency(r.fee-(r.job?.fee||0))):'')+(out?row('Net result',plusCash(r.profit)):'')+'<p>'+sale+'</p></div>'+
     (r.deal?'<p class="billResult">'+dealResult(r)+'</p>':'')+briefResult(r)+(r.sets?'<div class="proof">'+r.sets.map(p=>row(audiences[p.audience],plusCash(p.profit)+' profit')).join('')+'</div>':'')+
-    leagueResult(r)+fieldSummary(r)+supplyResult(r)+(r.job?'<p>'+jobResult(r)+'</p>':'')+(state.ghost?badge(verdict()||pace(r.day)):'')+spotReport(r)+(prize.length?'<p class="earned">'+prize.join(' · ')+'</p>':'')+
+    (r.label&&r.units?'<p>'+houseLabels[r.label-1].name+' review · '+(r.rushFee?'“Box looks like it ran here.” −2%':'“Arrived before my alarm.” +2%')+' purchase chance</p>':'')+leagueResult(r)+fieldSummary(r)+supplyResult(r)+(r.job?'<p>'+jobResult(r)+'</p>':'')+(state.ghost?badge(verdict()||pace(r.day)):'')+spotReport(r)+(prize.length?'<p class="earned">'+prize.join(' · ')+'</p>':'')+
     (!out&&r.parts?.length?'<button id="reviewOrders" onclick="adTycoon3D.freight.line.review()">Compare orders by ad</button>':'')+
     '</div><div class="nextShift"><p>'+line+'</p>'+(worst?'<p class="caution">'+worst+'</p>':'')+
     (out?(state.rescue?'':button('Answer the phone · $300 job','ringDesk()'))+button(state.ghost?'Retry rematch':'Start over','confirmNew()',false)+(state.ghost?button('Return to career','swapRun()',false):''):
@@ -5378,7 +5423,7 @@ function draw(){
  '<div class="mtools"><b>'+names[tab]+'</b><span class="mfill"></span>'+sel(metric,[[0,'Performance'],[1,'Reach & clicks']],'AM.columns(+this.value)','Columns')+'</div>'+
  (tab===1?groupPanel():'')+table(rows)+'<div class="mhelp">Tap a name for details. '+(metric?'New reach estimates first views per delivery. A dash means no new reach data.':'Ad profit excludes one-off fees. The account total includes them.')+'</div>'+details(rows)+'</div>'+
  (!tut()&&rows.length?'<div class="mpaper minsight">'+tip('Account check',diagnose(rows))+(sumRows.length?'<div class="mhistory">'+sumRows.map(r=>btn('Day '+r.day+'<b class="'+(r.profit<0?'mneg':'mpos')+'">'+plusCash(r.profit)+'</b>',"AM.window('day"+r.day+"')",'',mid)).join('')+'</div>':'')+'</div>':'')+
- '</div><aside class="mpaper">'+rightPane(rows)+(window.adTycoon3D&&canDirect()?'<div class="spotLink"><b>Street test · '+(activeAds().includes(3)?'On':'Off')+'</b><br>'+(currentSpot()?spotRead(state.spot,state.audience,state.offer):'Direct a six-second spot with Kit.')+'<button onclick="walkToKit()">'+(currentSpot()?'See cut':'Visit Kit')+'</button></div>':'')+reshootButton()+briefPanel()+rivalPanel()+'</aside></div></div>'+
+ '</div><aside class="mpaper">'+rightPane(rows)+(window.adTycoon3D&&canDirect()?'<div class="spotLink"><b>Street test · '+(activeAds().includes(3)?'On':'Off')+'</b><br>'+(currentSpot()?spotRead(state.spot,state.audience,state.offer):'Direct a six-second spot with Kit.')+'<button onclick="walkToKit()">'+(currentSpot()?'See cut':'Visit Kit')+'</button></div>':'')+(canTrade()?btn('Brand house · Switch products','labelShop()','mshoot'):'')+reshootButton()+briefPanel()+rivalPanel()+'</aside></div></div>'+
  '<div class="mfoot">'+(mid||seen()?'':btn('Office','AM.close()','mback'))+(!disable?btn(ico('reset')+' Reset','AM.undo()','mback mreset')+btn('Plan '+ico('down'),'AM.jump()','mback mjump'):'')+'<span id="mnote" role="status">'+(alert||(mid?'Select an afternoon plan.':seen()?'Keep the mix or pause individual ads.':'Edits saved. No spend until launch.'))+'</span>'+(mid&&!call?btn('Review options '+ico('down'),'AM.jump()','mpub'):btn(published+ico('arrow'),'AM.commit()','mpub',noPush))+'</div></div>'
  const account=modal.querySelector?.('.maccount')
  if(account)account.textContent=(state.brand?.product||'NapCap')+' · Simulation'
