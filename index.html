@@ -666,7 +666,13 @@ body.three-live main{min-height:0}
  body.three-live #brand:before{font-size:17px}
  body.three-live #bank{display:block;left:12px;top:51px;padding:5px 10px}
  body.three-live #bank .cash{font-size:17px}
- body.three-live #goal,body.three-live #race{display:none}
+ body.three-live #race,body.three-live #goal :is(#objective,#progress,#stage){display:none}
+ body.three-live #goal{top:9px;right:112px;width:82px;height:43px;padding:5px 7px;border-radius:13px}
+ body.three-live #goal .label{display:flex;gap:4px;align-items:center;justify-content:center}
+ body.three-live #goal .label:after{content:'Goals';font:750 12px system-ui;letter-spacing:0;text-transform:none}
+ body.three-live #goal .label .ico{display:block;width:18px;height:18px}
+ body.three-live #goal .track{display:block;height:4px;margin:4px 0 0}
+ @media(max-width:530px){body.three-live #goal{top:54px;right:11px}}
  body.three-live #day{left:50%;top:9px;right:auto;transform:translateX(-50%);padding:7px 12px}
  body.three-live #tools{top:9px;right:11px}
  body.three-live #stick,body.three-live.opening #stick{width:78px;height:78px;bottom:21px;left:16px}
@@ -1756,6 +1762,53 @@ dialog.adMath footer{margin:0;padding:0}
  #modal #testStudio button#testTotal{font-size:13px;min-height:36px;padding:0 6px;gap:5px}
  #testTotal span{font-size:12px}
  #testStudio .testPrize{font-size:11px;margin-right:0}
+}
+
+.edition .returnBrand{font:750 16px/1.2 system-ui;overflow-wrap:anywhere;color:#fff1d8}
+.edition .returnStats{display:flex;gap:12px;justify-content:space-between;margin:14px 0;padding:12px 14px;background:#0b1726df;border:1px solid #b8cad435;border-radius:14px;font-variant-numeric:tabular-nums}
+.returnStats span{display:block;font:600 13px/1.4 system-ui;color:#cadaef}
+.returnStats b{display:block;font:800 18px/1.3 system-ui;color:#fff}
+.returnStats .up{color:#8ff1cc}
+.returnStats .down{color:#ffab87}
+#edIntro .returning .ed-note{display:block;font:650 14px/1.25 system-ui;color:#ffcf92;margin:10px 0 0}
+#edIntro .returning .ed-tag{display:flex;letter-spacing:1px;font:700 12px/1.3 system-ui}
+#edIntro .returning .ed-actions{margin-top:16px;gap:7px 14px}
+#edIntro .returning .ed-minor{min-height:42px}
+@media(max-width:940px),(max-height:680px){
+ #edIntro .returning .returnStats{gap:4px;margin:9px 0;padding:8px}
+ #edIntro .returning .returnStats span{font-size:12px}
+ #edIntro .returning .returnStats b{font-size:15px}
+ #edIntro .returning .returnBrand{font-size:14px}
+ #edIntro .returning h1{font-size:36px;margin:6px 0 11px}
+ #edIntro .returning h1 i{display:inline}
+ #edIntro .returning p{font-size:14px;line-height:1.35}
+ #edIntro .returning .ed-actions{margin-top:10px}
+}
+@media(max-width:365px){
+ #edIntro .returning .returnStats b{font-size:13px}
+ #edIntro .returning .ed-minor{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #edIntro .returning{width:min(100%,760px);display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:center;background:#0b1629ea;border-radius:17px;padding:12px}
+ #edIntro .returning :is(.ed-tag,h1,.returnBrand,.returnStats){grid-column:1}
+ #edIntro .returning p{grid-column:2;grid-row:1/3}
+ #edIntro .returning .ed-note{grid-column:2;grid-row:3;margin:4px 0}
+ #edIntro .returning .ed-actions{grid-column:2;grid-row:4;margin:0;justify-content:center;gap:4px 12px}
+ #edIntro .returning .ed-actions .ed-go{font-size:14px;min-height:42px;padding:8px}
+ #edIntro .returning .ed-actions .ed-minor{font-size:12px}
+ #edIntro .returning .returnStats b{font-size:13px}
+
+ #edIntro:has(.ed-copy) .ed-shell{width:95%;gap:5px;padding:0 max(0px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left))}
+ #edIntro:has(.ed-copy) .ed-nav{height:44px}
+ #edIntro .ed-stage:has(.ed-copy){min-height:0;display:flex;align-items:flex-end;justify-content:center;padding:0}
+ #edIntro .ed-copy:not(.returning){width:min(100%,760px);display:grid;grid-template-columns:1.15fr 1fr;gap:0 14px;background:#0b1629ea;border-radius:17px;padding:12px;align-items:center;margin-bottom:2vh}
+ #edIntro .ed-copy:not(.returning) h1{font-size:35px;line-height:1;margin:0 0 8px}
+ #edIntro .ed-copy:not(.returning) h1 i{display:inline}
+ #edIntro .ed-copy:not(.returning) :is(.ed-tag,.ed-note){display:none}
+ #edIntro .ed-copy:not(.returning) p{font-size:14px;line-height:1.35}
+ #edIntro .ed-copy:not(.returning) .ed-actions{grid-column:2;grid-row:1/3;margin:0;justify-content:center;gap:6px 14px}
+ #edIntro .ed-copy:not(.returning) .ed-go{font-size:15px;min-height:44px;padding:10px}
+ #edIntro .ed-copy:not(.returning) .ed-minor{font-size:13px;min-height:42px}
 }
 .cupBoard{--cup:#ffad7d;font-size:15px;line-height:1.32}
 .cupBoard.tier1{--cup:#c8dcff}
@@ -3837,7 +3890,7 @@ function bankMorning(){
  const shift=state.job?.fee||0,deal=(state.fee||0)-shift
  if(shift)entries.push([crewNames[state.job.member]+' shift',-shift])
  if(deal)entries.push(['Deal paid up front',-deal])
- return {start:state.cash-entries.reduce((sum,e)=>sum+e[1],0),entries,client:state.clientFunds}
+ return {start:state.cash-entries.reduce((sum,e)=>sum+e[1],0),entries,...(state.clientFunds?{client:state.clientFunds}:{})}
 }
 function closeBank(r,book){
  const add=(name,n)=>{if(n)book.entries.push([name,n])}
@@ -12929,7 +12982,79 @@ if(!window.adTycoon3D){
 }
 shiftHUD()
 </script>
-<script>
+<script>// A return visit must never run another simulation, advance the market,
+// or reveal the rolled outcome of a paid campaign before it plays.
+function returnBrief(job){
+ const r=state.log.at(-1),day=state.day
+ const next=(action,line)=>({action,line})
+ if(job)return next('Finish '+(job.phase==='day'?'day '+day:job.phase),
+   'Your ads are saved. '+(job.phase==='morning'?'At noon, choose how to spend the rest.':'Watch the orders come in without paying twice.'))
+ const order=state.dispatch
+ if(order){
+   if(order.supply)return order.carrying?next('Return to the shelf','Stock the carton to avoid rush fees on eight kits.'):
+     next('Collect supplies','Take the carton from the freight lift to your shelf.')
+   return order.carrying?next('Return to the lift','Send your first parcel by lift to earn a free ad reshoot.'):
+     next('Return to your first order','Pick up the box by the window. Ship it by lift for a free ad reshoot.')
+ }
+ if(state.mid){
+   const m=totals(state.mid)
+   return next('Decide at noon',currency(m.spend)+' spent for '+orderCount(m.units)+' this morning. Decide what to do with the remaining '+currency(Math.max(0,state.budget-m.spend))+'.')
+ }
+ if(state.report&&r){
+   const receipt='Review day '+r.day
+   if(raceDone())return next('See Rush results','Your run is over. Compare your final cash with the rival’s.')
+   if(state.cash<25)return next(receipt,'You need $25 for another ad. '+(state.rescue||state.rush?'Review the loss before restarting.':'Check the last client offer.'))
+   if(pendingPerk())return next('Pick an upgrade','You moved into '+offices[level()]+'. Choose a benefit for your new office.')
+   if(day===2&&tut())return next('Plan your ad test','Compare two pitches at equal spend. Keep the one that earns more.')
+   if(state.lesson==='read')return next('Compare your ads','Check which ad kept the most money. Tap a print to pause it.')
+   if(r.win)return next('Celebrate $100K','You reached six figures on day '+r.day+'. Your team photo is ready.')
+   if(r.day===21&&!state.rush)return next('Review your season','You can keep building the business or race your own result.')
+   return next(receipt,'Check the receipt before spending again. '+(r.profit<0?'See which costs ate up the sales.':'Decide what to reinvest.'))
+ }
+ const action='Continue day '+day
+ if(state.rush)return next(action,'Keep more cash than '+state.rival+' in Daily Rush.')
+ if(tut())return next(action,'Open Ads Manager to finish setting up your next test.')
+ if(lastChance())return next(action,'You need $25 to run ads. Answer the phone for one last job.')
+ const goal=savingsGoal()
+ if(goal)return next(action,goal.gap?'Earn '+currency(goal.gap)+' more for '+goal.name+' and a $25 ad reserve.':
+    'You can afford '+goal.name+' and still have '+currency(goal.left)+' for ads.')
+ if(r?.profit<0)return next(action,r.optimize==='clicks'?'Clicks didn’t pay the bills. Try optimizing for sales in Ads Manager.':
+    'Last campaign lost money. Check cost per buyer in Results before spending again.')
+ if(state.finished)return next(action,state.revenue>=1e7?'Hall of Fame reached. Open your goals to plan a fresh run.':
+    currency(nextEmpire()-state.revenue)+' more in sales to your next award.')
+ if(state.day===3&&!state.contract)return next(action,'Meet Mina for a paid brief or launch your own campaign.')
+ const stage=level()
+ return next(action,stage<3?currency(goals[stage]-state.revenue)+' more in sales to move into '+offices[stage+1]+'.':
+   currency(100000-state.revenue)+' more in sales to reach $100K.')
+}
+function showReturn(page,main,job){
+ const brief=returnBrief(job)
+ const last=state.log.at(-1)
+ const p=page.querySelector('.ed-copy p')
+ const company=document.createElement('div')
+ company.className='returnBrand'
+ company.textContent=(state.brand?.name||'Your company')+' · '+offices[level()]
+ const strip=document.createElement('div')
+ strip.className='returnStats'
+ const item=(label,value,tone='')=>'<div><span>'+label+'</span><b class="'+tone+'">'+value+'</b></div>'
+ strip.innerHTML=item('Cash',short(state.cash))+item('Sales',short(state.revenue))+
+   (last?item('D'+last.day+' ad profit',short(last.profit),last.profit<0?'down':'up'):item('Ad budget',currency(state.budget)))
+ const copy=page.querySelector('.ed-copy')
+ copy.classList.add('returning')
+ copy.insertBefore(company,p)
+ copy.insertBefore(strip,p)
+ const rival=state.ghost?.rows?.at(-1)
+ const race=!state.rush&&(rival||duel)?verdict()||rematchGoal()||(rival?raceTarget(rival):'Beat day '+duel.days+' to $100K'):''
+ const badge=page.querySelector('.ed-tag')
+ badge.textContent='Day '+state.day+' / '+(job?'Ads in progress':state.rush?'Daily Rush':state.ghost?'Rematch':duel?'Friend race':'Welcome back')
+ const note=page.querySelector('.ed-note')
+ const objective=state.finished||state.rush?'':state.day>21?'Overtime · Keep building toward $100K.':'Sell $100K by day 21.'
+ note.textContent=race||objective
+ note.hidden=!note.textContent
+ p.textContent=brief.line
+ main.textContent=brief.action+' →'
+}
+
 ;
 
 ;(()=>{
@@ -13021,11 +13146,8 @@ const brandStudio=()=>{
 }
 main.onclick=resume||state.brandMade?play:brandStudio
 if(resume){
- main.textContent='Continue day '+state.day+' →'
+ showReturn(page,main,job)
  direct.textContent='Resume →'
- d.querySelector('.ed-copy p').textContent=(state.brand?.name||'Your company')+' · '+offices[level()]+' · '+currency(state.revenue)+' in sales. '+(state.dispatch?.supply?'Your stock pickup is waiting.':state.dispatch?'Your first shipment is waiting.':state.mid?'Your afternoon budget is waiting for a decision.':state.finished?'You made it to six figures.':state.day>21?'The season ended. Keep building toward $100K.':state.ghost?raceTarget(state.ghost.rows.at(-1))+'.':'Reach $100,000 by day 21.')
- d.querySelector('.ed-tag').textContent='DAY '+state.day+(state.ghost?'   /   REMATCH':'   /   WELCOME BACK')
- d.querySelector('.ed-note').textContent='You have '+currency(state.cash)+' in cash and '+currency(state.revenue)+' in sales. Use Explore to move around, Ads Manager to edit ads and Results to check the business.'
 }else if(state.brandMade)alt('Edit brand',brandStudio)
 direct.onclick=resume?play:brandStudio
 alt('Join challenge',()=>joinRace())
@@ -13033,19 +13155,13 @@ if(!job)alt('Controls & goals',()=>{leave();guide()})
 
 if(duel){
  direct.textContent='Main career →';direct.onclick=leaveChallenge
- if(!state.ghost){
+ if(!resume&&!state.ghost){
   const rival=duel.rows?.at(-1)
-  d.querySelector('.ed-tag').textContent='FRIEND RACE   /   '+(resume?'DAY '+state.day:'$500 START')
+  d.querySelector('.ed-tag').textContent='FRIEND RACE   /   $500 START'
   d.querySelector('.ed-copy p').textContent=verdict()||('Reach $100K before day '+duel.days+'. '+(rival?'Same day? Beat '+currency(rival.profit)+' in operating profit.':'A finish on the same day is a tie.'))
   d.querySelector('.ed-copy p').textContent+=' Main career saved separately.'
-  d.querySelector('.ed-note').textContent=(resume?currency(state.cash)+' cash · '+currency(state.revenue)+' sold. ':'Same market schedule. ')+'Your own ads and staffing choices determine the result.'
+  d.querySelector('.ed-note').textContent='Same market schedule. Your own ads and staffing choices determine the result.'
  }
-}
-if(job){
- main.textContent='Finish '+(job.phase==='day'?'day '+state.day:job.phase)+' →'
- d.querySelector('.ed-tag').textContent='DAY '+state.day+'   /   ADS IN PROGRESS'
- d.querySelector('.ed-copy p').textContent=(state.brand?.name||'Your company')+' · Your campaign is saved. Watch the orders come in without paying twice.'
- d.querySelector('.ed-note').textContent=job.phase==='morning'?'At noon, decide how to spend the rest of your budget.':'Check the receipt to see how much you kept after costs.'
 }
 }
 function escapeAttr(s){return String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}
