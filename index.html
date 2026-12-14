@@ -502,6 +502,8 @@ body.engine-live dialog:not(.manager) .option.chosen{border-color:#72e0bd;backgr
 .mixpanel{padding:10px;margin:12px 0 10px;border:1px solid var(--mb);border-radius:9px;background:#f7fafc}.mixhead,.mixrow{display:flex;align-items:center;gap:6px}.mixhead{justify-content:space-between;font-size:13px}.manager .mflat{font-size:12px;padding:7px;color:var(--ma)}.mixrow{padding:8px 0;border-top:1px solid var(--mb);margin-top:5px}.mixrow>div{flex:1;min-width:0;font-size:13px}.mixmeter{height:4px;background:#dae5eb;border-radius:3px;overflow:hidden;margin-top:5px}.mixmeter i{display:block;height:100%;background:#178468}.manager .mixstep{height:39px;width:39px;font-size:20px;color:#135794}.manager .mixwarn{color:#895114;margin-top:6px}.manager .mxshare{font-size:11px;color:#096644}.manager .mname .mxshare{display:none}@media(max-width:660px){.manager .mname .mxshare{display:block}.manager .mixstep{height:44px;width:44px}}
 
 .manager .group-panel{border-top:1px solid var(--mb);padding:10px 14px;background:#f5fafc;font-size:13px}.manager .group-panel label{display:flex;gap:10px;align-items:center;margin:8px 0}.manager .group-panel select{flex:1;min-width:0;max-width:320px}.manager .group-panel small{margin-top:6px;color:#325770}.manager .mname span{white-space:normal}.manager .mname small{max-width:180px}@media(max-width:660px){.manager .group-panel{padding:9px 10px}.manager .group-panel select{font-size:16px}}
+
+.manager .mbuyer select{width:100%;max-width:100%;font-size:14px;min-height:42px}
 </style><style>/* Keep the actual apartment visible behind the title and the brand form. */
 body.three-live.atTitle main>:not(#game){visibility:hidden}
 .three-live .edition{background:linear-gradient(90deg,#081425fa 0%,#081425e6 28%,#0917272b 70%)}
@@ -2893,6 +2895,37 @@ const unlocked=i=>i<3||i===3&&hired(0)||i===4&&hired(2)||i===5&&!state.rush&&!!s
 const baseCap=(i,a=state.audience)=>a===2?Math.floor(state.pool*.06):Math.round(creatives[i][2]*(hired(1)?1.6:1)*(has(3)?3:1)*groups[a].size)
 const cap=(i,a=state.audience)=>baseCap(i,a)*(a!==2&&hasJob(1)&&state.job.ad===i?2:1)
 const wear=i=>Math.round(state.fatigue[i]*100)
+
+// Each rival prices a different risk. No seed rolls or cash penalties.
+function rivalCard(i=state.challenger??0,day=state.day){
+ const tier=Math.min(10,Math.floor((day-3)/3))
+ return i===1?{name:'Volume Club',line:'We bought the entire airport.',target:8+tier*8,unit:'orders',score:r=>r.units}:
+ {name:'Penny Lane',line:'We invoice the tooth fairy.',target:100+tier*150,unit:'profit',score:r=>r.profit}
+}
+function rivalEntry(i){
+ const rival=rivalCard(i)
+ return rival.name+' · '+(i?rival.target+' orders':currency(rival.target)+' profit')
+}
+function rivalPanel(){
+ if(state.rush||tut()||state.day<3)return ''
+ const n=state.challenger??0
+ return '<div class="mbuyer"><strong>Agency league · '+state.log.filter(r=>r.match?.won).length+' wins</strong><p>“'+rivalCard().line+'”</p><select aria-label="Agency rival" onchange="AM.rival(+this.value)" '+(state.mid?'disabled':'')+'>'+[0,1].map(i=>'<option value="'+i+'" '+(n===i?'selected':'')+'>'+rivalEntry(i)+'</option>').join('')+'</select><p>Beat the mark and finish profitable to earn a medal. Every third medal pays one reshoot. No entry fee.</p></div>'
+}
+function scoreLeague(r){
+ if(state.rush||tut()||r.day<3)return
+ const rival=rivalCard(),score=rival.score(r)
+ const won=score>rival.target&&r.profit>0
+ const medals=state.log.filter(day=>day.match?.won).length+Number(won)
+ const prize=won&&medals%3===0
+ r.match={name:rival.name,score,target:rival.target,unit:rival.unit,won,medals,prize}
+ if(prize)state.reshoots=(state.reshoots||0)+1
+}
+function leagueResult(r){
+ if(!r.match)return ''
+ const m=r.match
+ const fmt=x=>m.unit==='profit'?currency(x):x
+ return '<p class="earned">'+m.name+' · '+fmt(m.score)+' vs '+fmt(m.target)+' '+m.unit+' · '+(m.won?'Medal #'+m.medals+(m.prize?' +1 reshoot':''):r.profit<=0?'Need positive profit':'Beat their score to win')+'</p>'
+}
 // The packing bench never consumes campaign random numbers. Masks use row
 // order, left to right. No board exceeds 24 bits.
 const Bench=(()=>{
@@ -3598,7 +3631,7 @@ if(state.job){
   }
 }
 if(currentSpot()&&r.parts.some(p=>p.ad===3&&p.spend))r.spot=state.spot.slice()
-awardBrief(r);settleField(r,parts);state.contract=null;state.cash+=r.profit+r.fee;state.revenue+=r.rev;r.salesTotal=state.revenue
+scoreLeague(r);awardBrief(r);settleField(r,parts);state.contract=null;state.cash+=r.profit+r.fee;state.revenue+=r.rev;r.salesTotal=state.revenue
 const pool=nextPool(r,specialty(2))
 if(state.perks?.length)r.gear=gearReceipt(r,pool)
 state.pool=pool;state.packing=false;delete state.caseDraft
@@ -4254,7 +4287,7 @@ roomSync();shiftHUD();save()}
 function milestones(){
 if(running)return
 if(state.rush){raceLobby();return}
-panel('Your empire','<p>Reach $100,000 in sales in 21 days. Collect cash bonuses along the way. Office moves are free.</p>'+deskProgress()+badge(offices[level()]+' · '+currency(state.revenue)+' in sales')+missions.map(([title,desc,amt,progress,target],i)=>'<div class="summary">'+row(title,state.earned.includes(i)?'Earned +'+currency(amt):'+'+currency(amt),'green')+'<span class="sub">'+desc+'</span><div class="track"><div class="fill" style="width:'+Math.min(100,state.earned.includes(i)?100:100*progress()/target)+'%"></div></div></div>').join('')+perkSummary()+'<p>Studio at $2K · HQ at $15K · Penthouse at $50K</p>'+button('Back to office','modal.close()'))}
+panel('Your empire','<p>Reach $100,000 in sales in 21 days. Collect cash bonuses along the way. Office moves are free.</p>'+deskProgress()+(tut()?'':'<p>Agency league · '+state.log.filter(r=>r.match?.won).length+' medals. Pick your opponent in Ads Manager.</p>')+badge(offices[level()]+' · '+currency(state.revenue)+' in sales')+missions.map(([title,desc,amt,progress,target],i)=>'<div class="summary">'+row(title,state.earned.includes(i)?'Earned +'+currency(amt):'+'+currency(amt),'green')+'<span class="sub">'+desc+'</span><div class="track"><div class="fill" style="width:'+Math.min(100,state.earned.includes(i)?100:100*progress()/target)+'%"></div></div></div>').join('')+perkSummary()+'<p>Studio at $2K · HQ at $15K · Penthouse at $50K</p>'+button('Back to office','modal.close()'))}
 function adjust(dir){
 if(state.lesson==='budget'){state.budget=100;state.lesson='launch'}
 else{let opts=budgets.concat(state.cash).filter(n=>n<=Math.min(state.cash,100000)).sort((a,b)=>a-b)
@@ -4817,7 +4850,7 @@ function closingTime(r){
     (r.job?row(crewNames[r.job.member]+' · '+crewJobs[r.job.member].title,'−'+currency(r.job.fee)):'')+
     (r.deal?row(r.deal.name+' · '+dealPrice(r.deal),currency(-r.deal.total)):r.fee>(r.job?.fee||0)?row('One-day deal','−'+currency(r.fee-(r.job?.fee||0))):'')+(out?row('Net result',plusCash(r.profit)):'')+'<p>'+sale+'</p></div>'+
     (r.deal?'<p class="billResult">'+dealResult(r)+'</p>':'')+briefResult(r)+(r.sets?'<div class="proof">'+r.sets.map(p=>row(audiences[p.audience],plusCash(p.profit)+' profit')).join('')+'</div>':'')+
-    fieldSummary(r)+supplyResult(r)+(r.job?'<p>'+jobResult(r)+'</p>':'')+(state.ghost?badge(verdict()||pace(r.day)):'')+spotReport(r)+(prize.length?'<p class="earned">'+prize.join(' · ')+'</p>':'')+
+    leagueResult(r)+fieldSummary(r)+supplyResult(r)+(r.job?'<p>'+jobResult(r)+'</p>':'')+(state.ghost?badge(verdict()||pace(r.day)):'')+spotReport(r)+(prize.length?'<p class="earned">'+prize.join(' · ')+'</p>':'')+
     (!out&&r.parts?.length?'<button id="reviewOrders" onclick="adTycoon3D.freight.line.review()">Compare orders by ad</button>':'')+
     '</div><div class="nextShift"><p>'+line+'</p>'+(worst?'<p class="caution">'+worst+'</p>':'')+
     (out?(state.rescue?'':button('Answer the phone · $300 job','ringDesk()'))+button(state.ghost?'Retry rematch':'Start over','confirmNew()',false)+(state.ghost?button('Return to career','swapRun()',false):''):
@@ -5129,7 +5162,7 @@ function accountSummary(){
 }
 const AM=(()=>{
 let tab=2,range=3,metric=0,sort=-1,desc=true,before=null,inspect=-1,alert='',noonChoice=-1,readOnlyDay=0
-const configKeys=['ad','second','more','mix','offer','audience','rivalSet','budget','target','splitPct','optimize','exclude','lesson']
+const configKeys=['challenger','ad','second','more','mix','offer','audience','rivalSet','budget','target','splitPct','optimize','exclude','lesson']
 const snapshot=()=>Object.fromEntries(configKeys.map(k=>[k,state[k]]))
 const amt=n=>currency(Math.round(n)),pricePer=(n,d)=>d?'$'+(n/d).toFixed(2):'—',list=n=>Math.round(n).toLocaleString('en-US')
 const dim=()=>!!state.mid||tut(),seen=()=>state.lesson==='read',entry=()=>state.lesson==='choose'
@@ -5345,7 +5378,7 @@ function draw(){
  '<div class="mtools"><b>'+names[tab]+'</b><span class="mfill"></span>'+sel(metric,[[0,'Performance'],[1,'Reach & clicks']],'AM.columns(+this.value)','Columns')+'</div>'+
  (tab===1?groupPanel():'')+table(rows)+'<div class="mhelp">Tap a name for details. '+(metric?'New reach estimates first views per delivery. A dash means no new reach data.':'Ad profit excludes one-off fees. The account total includes them.')+'</div>'+details(rows)+'</div>'+
  (!tut()&&rows.length?'<div class="mpaper minsight">'+tip('Account check',diagnose(rows))+(sumRows.length?'<div class="mhistory">'+sumRows.map(r=>btn('Day '+r.day+'<b class="'+(r.profit<0?'mneg':'mpos')+'">'+plusCash(r.profit)+'</b>',"AM.window('day"+r.day+"')",'',mid)).join('')+'</div>':'')+'</div>':'')+
- '</div><aside class="mpaper">'+rightPane(rows)+(window.adTycoon3D&&canDirect()?'<div class="spotLink"><b>Street test · '+(activeAds().includes(3)?'On':'Off')+'</b><br>'+(currentSpot()?spotRead(state.spot,state.audience,state.offer):'Direct a six-second spot with Kit.')+'<button onclick="walkToKit()">'+(currentSpot()?'See cut':'Visit Kit')+'</button></div>':'')+reshootButton()+briefPanel()+'</aside></div></div>'+
+ '</div><aside class="mpaper">'+rightPane(rows)+(window.adTycoon3D&&canDirect()?'<div class="spotLink"><b>Street test · '+(activeAds().includes(3)?'On':'Off')+'</b><br>'+(currentSpot()?spotRead(state.spot,state.audience,state.offer):'Direct a six-second spot with Kit.')+'<button onclick="walkToKit()">'+(currentSpot()?'See cut':'Visit Kit')+'</button></div>':'')+reshootButton()+briefPanel()+rivalPanel()+'</aside></div></div>'+
  '<div class="mfoot">'+(mid||seen()?'':btn('Office','AM.close()','mback'))+(!disable?btn(ico('reset')+' Reset','AM.undo()','mback mreset')+btn('Plan '+ico('down'),'AM.jump()','mback mjump'):'')+'<span id="mnote" role="status">'+(alert||(mid?'Select an afternoon plan.':seen()?'Keep the mix or pause individual ads.':'Edits saved. No spend until launch.'))+'</span>'+(mid&&!call?btn('Review options '+ico('down'),'AM.jump()','mpub'):btn(published+ico('arrow'),'AM.commit()','mpub',noPush))+'</div></div>'
  const account=modal.querySelector?.('.maccount')
  if(account)account.textContent=(state.brand?.product||'NapCap')+' · Simulation'
@@ -5411,7 +5444,7 @@ function commit(){
  if(state.audience===2&&cap(0,2)<25)return note('Choose a prospecting audience first.')
  modal.close();modal.className='';launch()
 }
-return {open,note,toggle,field,commit,shift,compare,
+return {rival(i){if(!dim()&&!state.rush&&[0,1].includes(i)){state.challenger=i;refresh('Racing '+rivalCard().name+' today.')}},open,note,toggle,field,commit,shift,compare,
  jump(){modal.querySelector?.('aside')?.scrollIntoView?.({block:'start',behavior:'smooth'})},
  close(){if(!state.mid&&!seen()){modal.close();modal.className=''}},
  undo(){if(!dim()){Object.assign(state,before);inspect=-1;refresh('Opening plan restored.')}},
