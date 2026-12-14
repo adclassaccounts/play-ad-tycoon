@@ -1449,6 +1449,51 @@ body.three-live dialog.briefRescue button.wide{min-height:44px}
  body.three-live .clientBrief .briefSheet p{margin:2px 0}
  body.three-live .clientBrief .crewButtons button{min-height:44px}
 }
+
+/* Day one puts the money earned above the next decision. */
+#modal.firstTicket{width:min(470px,96vw);padding:17px;max-height:96dvh}
+.firstTicket .ledgerDay{color:#ffbf79;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+#modal.firstTicket h2{display:flex;justify-content:space-between;gap:4px;font-size:23px;margin:5px 0 8px}
+.firstTicket .receipt{font-variant-numeric:tabular-nums}
+.firstTicket .receipt .row{font-size:14px}
+.firstTicket details{margin:4px 0;background:none;border:0;padding:0}
+#modal.firstTicket summary{font-size:14px;color:#78e6c8;padding:9px 0;cursor:pointer}
+.firstTicket .testChoices p{margin:7px 0;font:600 14px/1.28 system-ui}
+#modal.firstTicket .starterAds button[disabled]{background:#132131;border:1px dashed #8196ae}
+#modal.firstTicket .starterAds button[disabled] i{background:none;color:#a4bdd6}
+#modal.firstTicket .starterAds button{gap:8px;padding:6px 8px;grid-template-columns:70px 1fr 22px}
+#modal.firstTicket .testChoices{display:grid;grid-template-columns:1fr 1.4fr;column-gap:6px;align-items:center}
+.firstTicket .testChoices :is(p,.starterAds){grid-column:1/-1}
+#modal.firstTicket #openFull{grid-column:1;grid-row:4;padding:4px;min-height:46px;margin:0;font-size:14px}
+#modal.firstTicket #applyTest{grid-column:2;grid-row:4;padding:4px;font-size:15px}
+@media(max-height:735px),(max-width:365px){
+ #modal.firstTicket{padding:10px 12px}
+ #modal.firstTicket h2{font-size:20px;margin:3px 0}
+ #modal.firstTicket .receipt{padding:5px 9px}
+ #modal.firstTicket .receipt .row{font-size:13px;padding:1px 0}
+ #modal.firstTicket .receipt .row:last-child{margin-top:3px;padding-top:3px}
+ #modal.firstTicket .starterAds{gap:4px}
+ #modal.firstTicket .starterAds button{grid-template-columns:48px 1fr 21px;gap:5px;padding:4px 6px;min-height:48px}
+ #modal.firstTicket .starterAds em{font-size:12px;margin:0}
+ #modal.firstTicket .testChoices p{font-size:13px;margin:5px 0}
+ #modal.firstTicket summary{padding:6px 0;font-size:13px}
+ #modal.firstTicket :is(#applyTest,#openFull){font-size:13px}
+}
+@media(min-width:550px) and (max-height:540px){
+ #modal.firstTicket[open]{display:grid;grid-template-columns:38% 1fr;gap:12px;width:min(97vw,800px);max-height:97dvh;padding:8px 12px}
+ #modal.firstTicket h2{font-size:17px}
+ #modal.firstTicket .starterAds button{padding:2px 6px;min-height:45px}
+ #modal.firstTicket .receipt .row{font-size:12px}
+ #modal.firstTicket .testChoices p{margin:3px 0}
+}
+
+#modal.firstTicket #testCost{min-height:2.6em;display:flex;align-items:center}
+@media(max-height:650px){
+ #modal.firstTicket .ticketResult.punched{margin:3px 0;font-size:12px}
+ #modal.firstTicket .punched>div,#modal.firstTicket .punched>b{padding-block:3px}
+ #modal.firstTicket .punched strong{font-size:12px}
+ #modal.firstTicket .firstSummary:has(.ticketResult) details{margin:0}
+}
 .cupBoard{--cup:#ffad7d;font-size:15px;line-height:1.32}
 .cupBoard.tier1{--cup:#c8dcff}
 .cupBoard.tier2{--cup:#ffdb69}
@@ -4251,6 +4296,7 @@ const missions=[
 ['Scale up','Clear $5K profit in one day',1000,()=>Math.max(0,...state.log.map(r=>r.profit)),5000]]
 function settle(parts,action){
 let r={...totals(parts),label:state.label||0,day:state.day,parts:merge(parts),action,planned:state.budget,audience:state.audience,offer:state.offer,margin:margin(),goods:sum(parts,'units')*cost(),story:state.story,fee:state.fee||0,prizes:[],previous:level()}
+if(r.day===1)r.openingCash=state.cash
 r.sets=groupTotals(parts,r.fee);r.optimize=state.optimize||'sales';r.exclude=!!state.exclude&&state.audience!==2;r.share=state.splitPct||50;r.plan=activeAds().map((ad,i)=>({ad,percent:planMix()[i]}));r.target=state.target||margin();r.rushFee=parts.reduce((n,p)=>n+(p.rushFee||0),0);r.goods+=r.rushFee;r.profit-=r.fee
 if(packedStock()){
   // Allocate standard stock first, the player's supply next, then Jules.
@@ -11167,6 +11213,43 @@ function pitchArt(i,brand=state.brand){
   return '<svg aria-hidden="true" viewBox="0 0 224 120" class="pitchArt">'+panel[i]+'</svg>'
 }
 
+// Keep the original ad as the control. Suggest a contrast without rolling
+// tomorrow's orders or changing the player's selection.
+function firstTestIdea(locked,audience){
+ const candidates=[1,0,2].filter(i=>!locked.has(i))
+ const fit=groups[audience].fit
+ const pick=candidates.sort((a,b)=>fit[b]-fit[a])[0]
+ if(pick===undefined)return null
+ const line=[
+  'A personal story can earn trust.',
+  'Show how the pillow works.',
+  'Do more clicks lead to sales?'
+ ][pick]
+ const reason=[
+   [3,0,'Test a commuter’s train story.'],
+   [1,1,'Show a nap in a plane seat.'],
+   [5,1,'Show the neck support.'],
+   [4,2,'Try meeting humor at home.'],
+   [6,2,'Test a playful gift pitch.']
+ ].find(([a,i])=>a===audience&&i===pick)
+ return {pick,line:reason?.[2]||line}
+}
+function firstTestQuote(count){
+ const budget=100*Math.max(2,count)
+ const reserve=state.cash-budget
+ return {budget,reserve,orders:targetOrders(budget),valid:count>=2&&reserve>=0}
+}
+function firstStatement(r){
+ const outcome=r.profit>0?'First profit':r.profit===0?'You broke even':r.units?'Sales at a loss':'No orders yet'
+ const unlocked=[r.install,r.install&&'Free lounge in Shop',r.install&&'Outfit in Explore',r.packed&&'Shipped by hand · Use your reshoot in Ads Manager to refresh a tired ad.',...r.prizes].filter(Boolean)
+ const extras=fieldSummary(r)+(raceOpponent()?'<div class="sent">'+pace(r.day)+'</div>':'')
+ const summary=[r.install&&'Mint keyboard',r.packed&&'Free reshoot',r.prizes.length&&'Bonus'].filter(Boolean).join(' · ')
+ return '<div class="firstSummary"><div class="ledgerDay">Day 1 · '+audiences[r.audience]+'</div>'+
+  '<h2>'+outcome+' <b class="'+(r.profit<0?'red':'green')+'">'+plusCash(r.profit)+'</b></h2>'+
+  '<div class="receipt">'+row('Sales · '+orderCount(r.units),currency(r.rev))+row('Product & shipping','−'+currency(r.goods))+row('Advertising','−'+currency(r.spend))+
+  row('Available cash',(Number.isFinite(r.openingCash)?currency(r.openingCash)+' → ':'')+currency(state.cash))+'</div>'+
+  extras+(unlocked.length?'<details><summary>'+summary+'</summary>'+unlocked.map(v=>'<div class="sent">'+v+'</div>').join('')+'</details>':'')+'</div>'
+}
 function starterReport(r){
   const compare=r.day===2
   if(compare&&window.adTycoon3D?.wall?.review&&r.parts.every(p=>p.ad<3))return testWall(r)
@@ -11179,21 +11262,17 @@ function starterReport(r){
   const evidence=leaders.length>1?'The top pitches tied. Another test could separate them.':
     (top<0?creatives[leaders[0].ad][0]+' lost the least. Try another audience before raising spend.':
     creatives[leaders[0].ad][0]+' kept the most cash. '+(leaders[0].units<4?'A few orders can still flip the result.':'Watch its cost per buyer as you scale.'))
-  const caption=compare?evidence:(locked.size===1?'Choose a challenger. Each pitch gets $100 with the same audience.':'Run the same pitches at $100 each for a fair comparison.')
-  const breakdown='<div class="receipt">'+row('Sales · '+r.units+' orders',currency(r.rev))+row('Product and shipping','−'+currency(r.goods))+row('Ad spend','−'+spent)+
-    row('Profit',plusCash(r.profit),r.profit>=0?'green':'red')+'</div>'
-  modal.className='call starter';modal.dataset.close='false'
-  modal.innerHTML='<small>DAY '+r.day+'   /   '+audiences[r.audience]+'</small><h2>'+(compare?'Which pitches stay?':r.units?'Your first sales':'No orders yet')+'</h2>'+
-    (compare?'<div class="call-total">'+spent+' spent · <b>'+plusCash(r.profit)+'</b> profit</div>':breakdown)+
-    (raceOpponent()?'<div class="sent">'+pace(r.day)+'</div>':'')+
-    fieldSummary(r)+(r.install?'<div class="sent">'+r.install+' · Outfit in Explore · Free lounge in Shop</div>':'')+(r.packed?'<div class="sent">Shipped by hand · 1 free reshoot</div>':'')+
-    (r.prizes.length?'<div class="sent">'+r.prizes.join(' · ')+'</div>':'')+
-    '<p>'+caption+'</p><div class="starterAds">'+adList.map(i=>{
+  const idea=firstTestIdea(locked,r.audience)
+  const caption=compare?evidence:locked.size===1?'Pick another ad to test at $100 each.':'Same audience, $100 per ad. Compare profit.'
+  modal.className='call starter'+(compare?'':' firstTicket');modal.dataset.close='false'
+  modal.innerHTML=(compare?'<small>DAY '+r.day+'   /   '+audiences[r.audience]+'</small><h2>Which pitches stay?</h2><div class="call-total">'+spent+' spent · <b>'+plusCash(r.profit)+'</b> profit</div>':firstStatement(r))+
+    '<div class="testChoices">'+
+    '<p id="testCaption">'+caption+'</p><div class="starterAds">'+adList.map(i=>{
       const result=r.parts.find(p=>p.ad===i)
-      const line=result?result.units+' sold · '+(result.units?cpa(result)+' per buyer':'no buyers')+' · '+plusCash(result.profit):creatives[i][4]
+      const line=locked.has(i)&&result?'Retest · '+orderCount(result.units)+' · '+plusCash(result.profit):result?result.units+' sold · '+(result.units?cpa(result)+' per buyer':'no buyers')+' · '+plusCash(result.profit):creatives[i][4]
       return '<button data-starter="'+i+'" '+(locked.has(i)?'disabled':'')+'>'+pitchArt(i)+'<span><b>'+creatives[i][0]+'</b><em>'+line+'</em></span><i></i></button>'
     }).join('')+'</div><p id="testCost" aria-live="polite"></p>'+
-    '<button class="primary wide" id="applyTest"></button><button class="callDetail" id="openFull">Open Ads Manager →</button>'
+    '<button class="primary wide" id="applyTest"></button><button class="callDetail" id="openFull">Ads Manager</button></div>'
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
   const buttons=modal.querySelectorAll('[data-starter]')
@@ -11201,13 +11280,16 @@ function starterReport(r){
     for(const b of buttons){
       const i=Number(b.dataset.starter),on=selected.has(i)
       b.setAttribute('aria-pressed',on)
-      b.querySelector('i').textContent=on?'✓':'+'
+      b.querySelector('i').textContent=locked.has(i)?'↻':on?'✓':'+'
     }
-    const enough=selected.size>=(compare?1:2)
-    const budget=Math.max(2,selected.size)*100
+    if(!compare)$('testCaption').textContent=selected.size<2?caption:
+      selected.size===3?'Three ads · $100 each. Compare profit.':'Two ads · $100 each. Compare profit.'
+    const q=firstTestQuote(selected.size)
+    const enough=compare?selected.size>=1:q.valid
+    const budget=q.budget
     $('testCost').textContent=compare?(enough?'Tap an ad to pause or keep it. Your next budget is editable.':'Keep at least one pitch to start day 3.'):
-      (enough?currency(budget)+' total · '+targetOrders(budget)+' sales cover the test.':'Choose a second pitch to run a fair test.')
-    $('applyTest').textContent=compare?'Keep '+selected.size+' · Back to the office':'Launch test · '+currency(budget)
+      (q.reserve<0?'Short by '+currency(-q.reserve)+'. Remove an ad or edit the budget.':enough?q.orders+' orders cover ads · '+currency(q.reserve)+' left if none sell.':'Try '+creatives[idea.pick][0]+'. '+idea.line)
+    $('applyTest').textContent=compare?'Keep '+selected.size+' · Back to the office':enough?'Launch test · '+currency(budget):q.reserve<0?'Over budget':'Pick a second ad'
     $('applyTest').disabled=!enough
   }
   for(const b of buttons)b.onclick=()=>{
