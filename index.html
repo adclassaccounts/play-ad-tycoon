@@ -5812,10 +5812,16 @@ function recoveryChoices(){
  const swap={...keep,ads:[best.i]}
  const tired=Math.max(...base.ads.map(i=>wear(i)))
  const stressed=base.ads.some(i=>q.cards[i].over)
+ // Compare at the same spend. Account for manual shares as well as
+ // the full budget on the solo ad. Players can still raise it explicitly.
+ const {ids,mix}=wallMix(keep)
+ const shared=ids.map((id,i)=>mix[i]>0?Math.floor(q.cards[id].capacity*100/mix[i]):Infinity)
+ const ceiling=Math.min(q.cards[best.i].capacity,...shared)
+ keep.budget=swap.budget=Math.max(25,Math.min(keep.budget,ceiling))
  const solo=creatives[best.i][0]
  const next=wear(best.i)
  const hint=next===0?'Fresh · 0% fatigue.':'One pitch · '+next+'% fatigue.'
- return {keep,swap,solo,hint,suggest:(stressed&&!wallQuote(swap).cards[best.i].over)||(tired>=30&&next<tired)?1:0}
+ return {keep,swap,solo,hint,ceiling,suggest:stressed||tired>=30&&next<tired?1:0}
 }
 function recoveryMath(d,n){
  const q=wallQuote(d)
@@ -5877,6 +5883,7 @@ function recoveryDesk(){
    const over=d.ads.find(i=>q.cards[i].over)
    $('retryReason').textContent=q.reserve<25?'No sales would leave less than $25 for another ad.':
     over!==undefined?'Over the reach estimate for '+creatives[over][0]+'. Try less spend.':
+    budget===plans.ceiling?'Starting at '+currency(budget)+' keeps both plans within their reach estimates.':
     active&&original.length===1&&worst>0?'Tired ads get fewer clicks. Rest '+name+' to recover '+Math.min(worst,20)+' points.':
     active&&original.length>1?'Only '+plans.solo+' will run. Your other ads rest.':'Keep '+currency(q.reserve)+' in reserve if nobody buys.'
    $('retryNeed').textContent=currency(q.margin)+' per sale before ads. '+orderCount(q.orders)+' to cover costs'+(d.offer===2&&q.orders>stock()?' including rush fees':'')+'. Try an outcome.'
