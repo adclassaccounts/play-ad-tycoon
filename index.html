@@ -1896,6 +1896,11 @@ body.three-live #modal.screening{display:block}
  #testStudio .testPrize{display:none}
  #testStudio h3{display:none}
 }
+
+#modal .tryOrders{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:600 13px/1.3 system-ui;margin:5px 0;color:inherit}
+#modal .tryOrders select{width:auto;min-height:36px;padding:3px 5px;border-radius:8px;background:#d3fff2;color:#163644;font:700 13px system-ui;border:1px solid #65b598}
+#modal .tryOrders output{font-weight:750}
+@media(max-width:360px),(max-height:600px){#modal .tryOrders{font-size:11px;gap:3px;margin:1px 0}#modal .tryOrders select{font-size:12px;min-height:31px}}
 #modal.liveLine .dealStage{min-height:100%;display:grid;grid-template-columns:1fr min(49vw,560px);align-items:center;background:linear-gradient(90deg,transparent 36%,#080e225e 73%,#060b1da1);padding:20px 3vw 20px 0}
 #callerView{position:relative;height:min(100%,83dvh);min-height:min(76dvh,620px)}
 .callerTag{position:absolute;left:6%;bottom:0;padding:10px 16px;border-radius:13px;background:#0e162bea;color:#fff7da;font:800 17px/1.2 system-ui;display:flex;align-items:center;gap:10px}
@@ -5277,14 +5282,14 @@ function rightPane(rows){
  if(seen())return '<div class="mcap">Day 2 · Readout</div>'+state.log.at(-1).parts.map(p=>tip(adv(p.ad),cpa(p)+' per buyer · '+plusCash(p.profit)+' profit')).join('')+tip('Why it matters','A high click rate can hide an expensive buyer. You can keep several profitable ads running together.')
  let training=tut(),inputs=''
  if(!training){
- inputs='<div class="minputs"><label>Daily budget ($)<input id="amBudget" inputmode="numeric" type="number" min="25" max="'+Math.min(100000,state.cash)+'" value="'+state.budget+'" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onchange="AM.field(0,this.value,this)"></label><label>Target CPA ($)<input id="amTarget" inputmode="numeric" type="number" min="1" max="9999" value="'+(state.target||t)+'" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onchange="AM.field(1,this.value,this)"></label></div><div class="mquick">'+btn('−20%','AM.bump(0.8)')+btn('+20%','AM.bump(1.2)')+btn('+50%','AM.bump(1.5)')+'</div>'
+ inputs='<div class="minputs"><label>Daily budget ($)<input id="amBudget" inputmode="numeric" type="number" min="25" max="'+Math.min(100000,state.cash)+'" value="'+state.budget+'" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onchange="AM.field(0,this.value,this)"></label><label>Goal per buyer ($)<input id="amTarget" inputmode="numeric" type="number" min="1" max="9999" value="'+(state.target||t)+'" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onchange="AM.field(1,this.value,this)"></label></div><div class="mquick">'+btn('−20%','AM.bump(0.8)')+btn('+20%','AM.bump(1.2)')+btn('+50%','AM.bump(1.5)')+'</div>'
  inputs+=splitEditor(Math.min(state.budget,state.audience===2?room:Infinity))
  if(!state.rush)inputs+='<label>Optimize delivery for'+sel(state.optimize||'sales',[['sales','Purchases'],['clicks','Link clicks']],'AM.configure(1,this.value)','Optimization event')+'</label>'+(state.audience===2?'':'<label class="mcheck"><input type="checkbox" '+(state.exclude?'checked':'')+' onchange="AM.configure(2,this.checked)"> Exclude prior viewers</label>')
  if(state.optimize==='clicks')inputs+=tip('Traffic objective','More clicks for less money. Fewer visitors tend to buy.')
  if(state.exclude&&state.audience!==2)inputs+=tip('New viewers only','Higher CPM. Compare cost per 1K new people under Reach.')
  }
  return '<div class="mcap">Day '+state.day+' · Plan</div><div class="mplan">'+[offerLabel(state.offer)+' · '+amt(price()),audienceTitle(),entry()?'Select your pitch':activeAds().map(adv).join(' + ')].map((v,i)=>btn(ico(['camp','users','ad'][i])+'<span>'+v+'</span>'+ico('arrow'),'AM.tab('+i+')','',training&&(i===0||seen()))).join('')+'</div>'+inputs+
- '<div class="mmath"><div><span>Margin / sale</span><b>'+amt(t)+'</b></div><div><span>Break-even</span><b>'+orderCount(est)+'</b></div><div><span>Cash before sales</span><b>'+amt(state.cash-Math.min(planned,state.audience===2?room:Infinity))+'</b></div></div>'+
+ orderPractice(Math.min(planned,state.audience===2?room:Infinity))+'<div class="mmath"><div><span>Margin / sale</span><b>'+amt(t)+'</b></div><div><span>Break-even</span><b>'+orderCount(est)+'</b></div><div><span>Cash before sales</span><b>'+amt(state.cash-Math.min(planned,state.audience===2?room:Infinity))+'</b></div></div>'+
  (state.target>t?tip('Above margin','Your target is higher than the margin. Even a result on target can lose money.'):!entry()&&state.budget>room?tip('Delivery warning',state.audience===2?'Only '+amt(room)+' can reach your warm pool. Unused funds stay in cash.':'Above roughly '+amt(room)+' you risk paying more to reach the same people.'):training?tip('First order economics',amt(price())+' sale less '+amt(cost())+' in costs leaves '+amt(t)+' to pay for ads.'):tip('Buying limit','Use '+amt(t)+' as the break-even cost per buyer before special fees.'))
 }
 function draw(){
@@ -9910,7 +9915,7 @@ function pitchBoard(idea=state.field){
   const render=()=>{
     modal.className='pitch';modal.dataset.close='true'
     modal.innerHTML='<section id="firstStudio"><div class="row"><small>DAY 01   /   FIRST CAMPAIGN</small><button class="close" aria-label="Close">×</button></div>'+
-      '<h2>Who will stop scrolling?</h2><p>Pick one ad or split $100. You keep $50 per pillow before ads. Two sales cover the test.</p>'+
+      '<h2>Who will stop scrolling?</h2><p>Split $100 across your picks. Each sale leaves $50 for ads.<br>'+orderPractice(100)+'</p>'+
       '<div class="pitches">'+creatives.slice(0,3).map(([title,,,line,why],i)=>
         '<button data-pitch="'+i+'" aria-pressed="'+selected.includes(i)+'">'+pitchArt(i)+'<div class="reel" aria-hidden="true"></div><span></span><b>'+title+'</b><q>'+line+'</q><em>'+why+'</em></button>').join('')+'</div>'+
       '<div class="pitchAudience"><label>Audience <select id="firstAudience">'+audiences.map((name,i)=>[0,1,3,4,5,6].includes(i)?'<option value="'+i+'" '+(state.audience===i?'selected':'')+'>'+name+'</option>':'').join('')+'</select></label><span id="allocation"></span></div>'+
@@ -9934,7 +9939,7 @@ function pitchBoard(idea=state.field){
     }
     const advise=()=>{
       const a=+$('firstAudience').value
-      const tips=['Start broad to compare pitches without narrowing your audience.',
+      const tips=[selected.length?'Broad reaches everyone. Compare profit, even if one ad gets more clicks.':'Try the founder video for a personal pitch, or pair the demo with Frequent flyers.',
         'A product demo can show how to sleep in a middle seat.',null,
         'Commuters know the pain of falling asleep on a stranger.',
         'Meeting jokes get attention. Check that clicks turn into orders.',
@@ -10277,6 +10282,22 @@ function changeGraphics(mode){
   for(const el of modal.querySelectorAll('[data-quality]'))el.setAttribute('aria-pressed',el.dataset.quality===mode)
   modal.querySelector('.graphicsPicker small').textContent=displayModes[mode][1]
 }
+
+ // A hypothetical receipt. Fees already left the wallet when booked.
+function practiceReceipt(n,spend){
+  const rush=state.offer===2?30*Math.max(0,n-stock()):0
+  const net=n*margin()-spend-rush
+  return {profit:net-(state.fee||0),cash:state.cash+net}
+}
+function orderPractice(spend){
+  const even=targetOrders(spend+(state.fee||0))
+  const choices=[...new Set([0,even-1,even,even+1,even+3])]
+  return '<span class="tryOrders">What if <select aria-label="Example orders" onchange="this.nextElementSibling.textContent=this.selectedOptions[0].dataset.result">'+choices.map(n=>{
+    const q=practiceReceipt(n,spend)
+    return '<option '+(n===even?'selected':'')+' data-result="'+practiceResult(q)+'">'+n+' '+(n===1?'order':'orders')+'</option>'
+  }).join('')+'</select><output>'+practiceResult(practiceReceipt(even,spend))+'</output></span>'
+}
+function practiceResult(q){return (q.profit?plusCash(q.profit)+' profit':'Break even')+' · '+currency(q.cash)+' cash'}
 $('race').onclick=raceLobby
 $('team').onclick=()=>state.rush?raceLobby():storeMenu(true);$('shop').onclick=()=>state.rush?rushHelp():storeMenu(false);$('stats').onclick=stats;$('help').onclick=guide
 $('creative').onclick=()=>computer();$('run').onclick=launch;$('plus').onclick=()=>adjust(1);$('minus').onclick=()=>adjust(-1);$('amount').onclick=setBudget
