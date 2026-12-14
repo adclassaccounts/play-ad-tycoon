@@ -1449,6 +1449,58 @@ body.three-live dialog.briefRescue button.wide{min-height:44px}
  body.three-live .clientBrief .briefSheet p{margin:2px 0}
  body.three-live .clientBrief .crewButtons button{min-height:44px}
 }
+.ledgerView{font-variant-numeric:tabular-nums}
+.ledgerView :is(form,.ledgerRanks,.ledgerBars){display:flex;gap:4px;margin:8px 0}
+.ledgerView :is(form,.ledgerRanks,.ledgerBars) button,.ledgerView input{border:1px solid #36465c;border-radius:10px;background:#172435;color:#fff;padding:4px;min-height:44px;font-family:inherit;font-size:14px;font-weight:700;margin:0;width:auto;min-width:0;flex:1}
+.ledgerView input{width:60px;text-align:center;font-size:16px;appearance:textfield}
+.ledgerView input::-webkit-inner-spin-button{appearance:none}
+.ledgerView form label{align-self:center;font-size:14px}
+.ledgerView form button[type=button]{flex:2}
+.ledgerView form button:disabled{opacity:.45}
+.ledgerView .ledgerBars button{padding:2px 0 5px}
+.ledgerView .ledgerBars button[aria-pressed=true]{border-color:#ffba6e;color:#ffba6e;background:#342b2a}
+.ledgerBars span{display:block;height:94px;position:relative;background:linear-gradient(transparent 49%,#718097 49%,#718097 50%,transparent 50%)}
+.ledgerBars i{position:absolute;width:52%;left:24%;bottom:50%;border-radius:4px 4px 0 0;background:#64e5bf}
+.ledgerBars .down{top:50%;bottom:auto;border-radius:0 0 4px 4px;background:#fa8877}
+.ledgerView article{margin:10px 0;padding:12px;background:#0b1521;border-radius:14px;overflow-wrap:anywhere}
+.ledgerView article small{color:#ffbe79;letter-spacing:.07em;font-weight:800}
+.ledgerView article strong{display:block;font-size:26px}
+.ledgerView article .row,.ledgerView article p{font-size:14px;margin:4px 0}
+@media(max-height:590px){.ledgerBars span{height:58px}.ledgerView article{padding:8px}}
+
+.ledgerView form button:not([type]){min-width:44px}
+.ledgerView form button[type=button]{white-space:nowrap;padding:2px}
+.ledgerView .gains span{background:linear-gradient(transparent 96%,#718097 96%,#718097 98%,transparent 98%)}
+.ledgerView .gains i{bottom:3%}
+@media(max-width:360px),(max-height:480px){
+ .ledgerView form button[type=button]{font-size:12px}
+ .ledgerView form{gap:2px}
+}
+@media(min-width:551px) and (max-height:480px){
+ #modal:has(.ledgerView){width:min(97vw,810px);max-height:96dvh;padding:8px 12px}
+ .ledgerView{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .ledgerView article{margin:4px 0;padding:7px}
+ .ledgerView article .row,.ledgerView article p{font-size:13px;margin:2px 0}
+ .ledgerView article strong{font-size:21px}
+ .ledgerView .ledgerRanks,.ledgerView form,.ledgerView .ledgerBars{margin:4px 0}
+ .ledgerView .ledgerRanks button{font-size:13px}
+ .ledgerView .ledgerBars button{font-size:13px}
+
+}
+
+@media(max-height:600px){
+ #modal:has(.ledgerView){padding:8px 12px;max-height:96dvh}
+ .ledgerView .wide{margin:4px 0 0;min-height:44px;padding:6px}
+}
+@media(min-width:551px) and (max-height:480px){
+ .ledgerView{row-gap:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .ledgerView>div:nth-child(2){grid-column:2;grid-row:1/3}
+ .ledgerView>.wide{align-self:start}
+}
+@media(max-width:360px) and (max-height:600px){
+ .ledgerView article{margin:4px 0}
+ .ledgerView .ledgerBars span{height:48px}
+}
 
 body.three-live dialog.tourDesk{width:min(94vw,534px);max-height:94dvh;overflow:auto;padding:16px}
 .tourDesk nav{display:flex;gap:6px;margin:10px 0}
@@ -3059,9 +3111,9 @@ const offers=[['NapCap',80,30,1,'A wearable pillow at full price.'],['Flash sale
 
 // Escape the brand once at the HTML boundary. Canvas and textContent use
 // the original spelling, including apostrophes and ampersands.
-function offerLabel(i){
+function offerLabel(i,brand=state.brand){
  if(i!==0)return offers[i][0]
- return String(state.brand?.product||offers[0][0]).replaceAll('&','&amp;').replaceAll('<','&lt;')
+ return String(brand?.product||offers[0][0]).replaceAll('&','&amp;').replaceAll('<','&lt;')
    .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 }
 
@@ -3204,6 +3256,59 @@ function half(spend,prior=[],only=-1,custom=null){
   return {ad,sets,...totals(sets),rushFee:sum(sets,'rushFee')}
  })
 }
+// Closed receipts repeat the same field names hundreds of times. Store each
+// shape once per block, keeping all values (including the paths not chosen).
+// The live log remains ordinary objects. Never archive the mutable latest day.
+const receiptsPerBlock=64
+const receiptBlocks=new WeakMap()
+function packReceipts(receipts){
+ const shapes=[],ids=new Map()
+ function pack(v){
+   if(v===null||typeof v!=='object')return v
+   if(Array.isArray(v))return [-1,...v.map(pack)]
+   const fields=Object.keys(v),key=JSON.stringify(fields)
+   if(!ids.has(key)){ids.set(key,shapes.length);shapes.push(fields)}
+   return [ids.get(key),...fields.map(k=>pack(v[k]))]
+ }
+ // Normalize undefined values exactly like an ordinary JSON save.
+ const rows=JSON.parse(JSON.stringify(receipts)).map(pack)
+ return JSON.stringify([shapes,rows])
+}
+function unpackReceipts([shapes,rows]){
+ function unpack(v){
+   if(!Array.isArray(v))return v
+   const [id,...values]=v
+   if(id===-1)return values.map(unpack)
+   const fields=shapes[id]
+   if(!Array.isArray(fields)||fields.length!==values.length)throw Error('Incomplete receipt')
+   return Object.fromEntries(fields.map((k,i)=>[k,unpack(values[i])]))
+ }
+ if(rows.length!==receiptsPerBlock)throw Error('Incomplete history')
+ return rows.map(unpack)
+}
+function encodeCareer(s){
+ const {log}=s
+ if(log.length<=receiptsPerBlock)return JSON.stringify(s)
+ // Only the last receipt is ever edited (first shipment). Older blocks
+ // are immutable and can be reused on movement, settings and midday saves.
+ let blocks=receiptBlocks.get(log)
+ if(!blocks){blocks=[];receiptBlocks.set(log,blocks)}
+ const count=Math.floor((log.length-1)/receiptsPerBlock)
+ for(let i=blocks.length;i<count;i++){
+   const start=i*receiptsPerBlock
+   blocks.push(packReceipts(log.slice(start,start+receiptsPerBlock)))
+ }
+ const current=JSON.stringify({...s,log:log.slice(count*receiptsPerBlock)})
+ return current.slice(0,-1)+',"receiptsV1":['+blocks.slice(0,count).join(',')+']}'
+}
+function decodeCareer(raw){
+ const s=JSON.parse(raw)
+ if(s?.receiptsV1){
+   s.log=s.receiptsV1.flatMap(unpackReceipts).concat(s.log)
+   delete s.receiptsV1
+ }
+ return s
+}
 const events=[
 ['Normal demand','A steady day. Watch how much each sale costs.'],
 ['Auction squeeze','A big competitor is buying ads. Impressions cost 30% more.'],
@@ -3225,7 +3330,7 @@ const stories={
 const fresh=()=>({day:1,cash:500,revenue:0,staff:[],shop:[],ad:0,second:-1,offer:0,audience:0,pool:0,fatigue:[0,0,0,0,0],budget:50,log:[],lesson:'choose',seed:171,finished:false,fast:false,sound:false,story:'',mid:null,report:false,earned:[],bonus:0,brandMade:false,brand:{name:'Night Shift',product:'NapCap',promise:'Sleep anywhere.',color:'#ff744d'}})
 let state=fresh(),campaign=null,rushSave=null,rushBest=null,running=false,started=0,duration=1850,ac,timer,motion=null,legacy=null,best=0
 try{
-let s=JSON.parse(localStorage.getItem(key));if(s&&s.day)state=s
+let s=decodeCareer(localStorage.getItem(key));if(s&&s.day)state=s
 legacy=JSON.parse(localStorage.getItem('adclass.tycoon.1'))
 best=Number(localStorage.getItem(key+'.best'))||0
 }catch{}
@@ -3239,7 +3344,7 @@ rushBest=JSON.parse(localStorage.getItem(key+'.score'))
 // A corrupt or missing rematch never shadows a usable career.
 let otherRun=null
 try{
-  const replay=JSON.parse(localStorage.getItem(key+'.rematch'))
+  const replay=decodeCareer(localStorage.getItem(key+'.rematch'))
   const rows=replay?.ghost?.rows
   if(Number.isInteger(replay?.day)&&replay.day>0&&!replay.rush&&replay.brand&&Number.isInteger(replay.ghost?.seed)&&
     ['log','shop','staff','fatigue','earned'].every(k=>Array.isArray(replay[k]))&&
@@ -3257,11 +3362,11 @@ function save(){
  const slot=key+(state.rush?'.rush':state.ghost?'.rematch':'')
  let savedWithoutPrint=false
  try{
-   try{localStorage.setItem(slot,JSON.stringify(state))}
+   try{localStorage.setItem(slot,encodeCareer(state))}
    catch(error){
      if(!state.productShot?.image)throw error
      // Keep earned reshoots and the daily limit if only the print exceeds quota.
-     localStorage.setItem(slot,JSON.stringify({...state,productShot:{day:state.productShot.day}}))
+     localStorage.setItem(slot,encodeCareer({...state,productShot:{day:state.productShot.day}}))
      savedWithoutPrint=true
    }
    if(rushBest)localStorage.setItem(key+'.score',JSON.stringify(rushBest))
@@ -4551,7 +4656,55 @@ function roomDecor(t){
   else{let b=obj.sy-30+p*27;R(x,b,3,4,'#50b6ff');R(x+1,b-1,1,3,'#e4ffff')}
  }
 }
-</script><script>// Two-day export briefs. Money from a sponsor is separate from customer sales.
+</script><script>// A fixed window keeps every bar tappable even on a 320px phone.
+function receiptOffer(r){
+ const brand=r.label?houseLabels[r.label-1]:state.homeBrand||state.brand
+ return offerLabel(r.offer,brand)
+}
+function profitWindow(log,index){
+ const start=Math.max(0,Math.min(log.length-5,index-2))
+ const rows=log.slice(start,start+5)
+ const peak=Math.max(1,...rows.map(r=>Math.abs(r.profit)))
+ return {start,rows,peak}
+}
+function profitHistory(index=state.log.length-1,focus=false){
+ const log=state.log,r=log[index]
+ if(!r)return
+ const {start,rows,peak}=profitWindow(log,index)
+ const best=log.reduce((a,b)=>b.profit>a.profit?b:a)
+ const low=log.reduce((a,b)=>b.profit<a.profit?b:a)
+ const jump=(i,caption)=>'<button type="button" onclick="profitHistory('+i+')" '+(log[i]?'':'disabled')+'>'+caption+'</button>'
+ const gains=rows.every(r=>r.profit>=0)
+ const bars=rows.map((item,k)=>{
+   const n=item.profit,pos=start+k
+   return '<button aria-pressed="'+(index===pos)+'" aria-label="Day '+item.day+' profit '+plusCash(n)+'" onclick="profitHistory('+pos+',true)">'+
+    '<span><i class="'+(n<0?'down':'')+'" style="height:'+(n?Math.max(2,(gains?92:48)*Math.abs(n)/peak):0)+'%"></i></span>'+item.day+'</button>'
+ }).join('')
+ const high=jump(log.indexOf(best),'Best · D'+best.day)
+ const dip=jump(log.indexOf(low),'Lowest · D'+low.day)
+ const nav='<form onsubmit="return findReceipt(this)">'+jump(index-1,'Prev')+
+   '<label>Day <input aria-label="Find day" name="number" type="number" required inputmode="numeric" min="'+log[0].day+'" max="'+log.at(-1).day+'" value="'+r.day+'" oninput="this.setCustomValidity(\'\')"></label><button>Go</button>'+jump(index+1,'Next')+'</form>'
+ const why=!r.units?'No orders. Test the product demo with travelers.':r.profit<0?'You lost '+currency(Math.round(-r.profit/r.units*100)/100)+' per order. Try a smaller budget or a different audience.':r.profit===0?'The orders just covered costs.':'You kept '+currency(Math.round(r.profit/r.units*100)/100)+' per order after ads and fees.'
+ panel('Profit by day','<section class="ledgerView"><div>'+
+   '<div class="ledgerRanks">'+high+dip+'</div>'+
+   '<div class="ledgerBars'+(gains?' gains':'')+'">'+bars+'</div>'+nav+'</div><div>'+
+   '<article aria-live="polite"><small>DAY '+r.day+' · '+receiptOffer(r)+'</small>'+
+   '<strong class="'+(r.profit<0?'red':'green')+'">'+plusCash(r.profit)+'</strong>'+
+   row('Sales · '+orderCount(r.units),currency(r.rev))+
+   row('Product & shipping',currency(r.goods))+row('Ads & fees',currency(r.spend+(r.fee||0)))+
+   '<p>'+why+'</p></article>'+
+   button('Day '+r.day+' receipt','report('+r.day+',false,'+index+')')+'</div>'+
+   button('Back to results','stats()',false)+'</section>')
+ if(focus)modal.querySelector('[aria-pressed="true"]')?.focus?.({preventScroll:true})
+}
+function findReceipt(form){
+ const field=form.elements.number
+ const index=state.log.findIndex(r=>r.day===field.valueAsNumber)
+ if(index>=0)profitHistory(index,true)
+ else{field.setCustomValidity('No receipt saved for that day.');field.reportValidity()}
+ return false
+}
+// Two-day export briefs. Money from a sponsor is separate from customer sales.
 const destinations=[
  ['Tokyo','Last train','We sell naps between stations. Nobody wants to wake up in the depot.','Try Street test with Commuters. In a split test only their share counts.'],
  ['Rio','Three screens','Three festival screens. If you send the same ad three times, we will know.','Split your budget across three ads. Rest tired pitches or reshoot before launch.'],
@@ -4769,6 +4922,7 @@ function swapRun(next=otherRun){
   try{localStorage.setItem(key+'.active',state.ghost?'rematch':'career')}
   catch{notice('Storage unavailable. This switch may not survive a reload.')}
   window.adTycoon3D?.syncRoom()
+  if(resumeDelivery())return
   if(state.report)report()
   else if(state.mid)noon()
   else if(state.ghost)notice('Rematch · '+raceTarget(state.ghost.rows.at(-1)))
@@ -5074,7 +5228,7 @@ function healthCheck(){
 }
 function stats(){
 let total=sum(state.log,'spend'),ev=events[eventId()]
-panel('Results',replayLinks()+'<div class="summary">'+row('Goal',state.rush?'Beat '+state.rival:state.finished?(state.revenue>=10000000?'Hall of Fame':currency(nextEmpire())+' sales'):'$100K by day 21','gold')+row('Total sales',currency(state.revenue))+popSummary()+row('Logged ad spend',currency(total))+row('Logged ROAS',roas({spend:total,rev:sum(state.log,'rev')}))+row('Bonuses & fees',currency(state.bonus))+accountSummary()+row('Cash gain',currency(state.cash-(state.rush?1000:500)),state.cash>=(state.rush?1000:500)?'green':'red')+'</div><p><b class="gold">Today · '+ev[0]+'</b><br>'+ev[1]+'</p>'+healthCheck()+state.log.slice(-21).reverse().map(r=>option('Day '+r.day+' · '+(r.parts.length===1?creatives[r.parts[0].ad][0]:'A/B test'),currency(r.profit),currency(r.spend)+' spend · '+orderCount(r.units)+' · '+roas(r)+' ROAS','report('+r.day+')')).join('')+button('Done','modal.close()'))}
+panel('Results',(state.log.length>=3?button('Profit by day · All receipts','profitHistory()'):'')+replayLinks()+'<div class="summary">'+row('Goal',state.rush?'Beat '+state.rival:state.finished?(state.revenue>=10000000?'Hall of Fame':currency(nextEmpire())+' sales'):'$100K by day 21','gold')+row('Total sales',currency(state.revenue))+popSummary()+row('Logged ad spend',currency(total))+row('Logged ROAS',roas({spend:total,rev:sum(state.log,'rev')}))+row('Bonuses & fees',currency(state.bonus))+accountSummary()+row('Cash gain',currency(state.cash-(state.rush?1000:500)),state.cash>=(state.rush?1000:500)?'green':'red')+'</div><p><b class="gold">Today · '+ev[0]+'</b><br>'+ev[1]+'</p>'+healthCheck()+state.log.slice(-21).reverse().map(r=>option('Day '+r.day+' · '+(r.parts.length===1?creatives[r.parts[0].ad][0]:'A/B test'),currency(r.profit),currency(r.spend)+' spend · '+orderCount(r.units)+' · '+roas(r)+' ROAS','report('+r.day+')')).join('')+button('Done','modal.close()'))}
 function byAd(parts){
 return parts.map(p=>'<div class="line">'+row(creatives[p.ad][0],currency(p.profit)+' before fees',p.profit<0?'red':'green')+'<span class="sub">'+currency(p.spend)+' spent · '+p.clicks+' clicks · '+orderCount(p.units)+'<br>'+cpa(p)+(p.units?' per buyer':'')+' · '+pct(p.clicks,p.impr)+' click rate · '+pct(p.units,p.clicks)+' bought</span></div>').join('')}
 function shareFounder(n){
@@ -5083,7 +5237,7 @@ function shareFounder(n){
  Contest.share(code||Contest.tokens.ty(state.origin,n),'$100K in '+n+' days',
    code?currency(end.profit)+' operating profit. Beat it to win a same-day tie.':'Can you reach $100,000 in fewer days?')
 }
-function report(day,detail=false){
+function report(day,detail=false,historyIndex){
 let r=day?state.log.find(v=>v.day===day):state.log.at(-1),loss=!day&&state.cash<25,over=r.day===21&&salesAt(r)<100000
 if(!day&&raceDone()){finishScreen(r);return}
 if(!day&&pendingPerk()&&window.adTycoon3D?.chooseGear)return window.adTycoon3D.chooseGear()
@@ -5095,7 +5249,7 @@ if(!day&&!loss&&!state.rush&&window.adTycoon3D&&!pendingPerk()&&
 let title=loss?'Out of cash':r.win?(r.day<=21?'Ad Tycoon!':'$100K in sales!'):over?'Day 21 · Final score':'Day '+r.day+' · '+(r.profit>=0?'+' : '')+currency(r.profit)
 let unlock=goals.slice(0,3).filter(g=>g<=state.revenue&&g>state.revenue-r.rev).length
 let intro=loss?'You need $25 for another campaign.':r.win?'You hit six figures in '+r.day+' days. '+(r.day<=21?'Best finish in this browser · '+best+' days.':'That’s '+(r.day-21)+' days past the deadline.'):over?'You closed at '+currency(salesAt(r))+' in sales. Keep building or start a new run.':r.day===2&&state.lesson==='read'?'Compare orders at equal spend. A high click count alone doesn’t pay your bills.':r.tip
-let body=badge((r.sets?r.sets.map(p=>audiences[p.audience]).join(' + '):audiences[r.audience])+' · '+offerLabel(r.offer)+' · '+roas(r)+' ROAS')+meters(r)+pairReport(r)+tourReceipt(r)
+let body=badge((r.sets?r.sets.map(p=>audiences[p.audience]).join(' + '):audiences[r.audience])+' · '+receiptOffer(r)+' · '+roas(r)+' ROAS')+meters(r)+pairReport(r)+tourReceipt(r)
 if(!day&&r.win){
  const customers=buyerCount(),prof=state.log.reduce((n,d)=>n+d.profit+(d.pop?.profit||0),0)
  body='<div class="finale"><small>FOUNDER RECORD   /   DAY '+r.day+'</small><b>'+currency(state.revenue)+' sold</b>'+(window.adTycoon3D?'<p>Your brand now rides the commuter line. Look out the office window.</p>':'')+row('Orders fulfilled',customers.toLocaleString('en-US'))+row('Operating profit',currency(prof))+row('Employees',state.staff.length)+accountSummary()+row('Briefs delivered',state.log.filter(d=>d.brief?.won).length)+'</div>'+body
@@ -5126,7 +5280,7 @@ if(loss&&!state.rescue)body+=button('Take one last client','ringDesk()')
 if(!day&&r.win&&state.origin&&r.day<=21){
  if(duel)body+=badge(verdict()||(r.day<duel.days?'You beat the founder!':r.day===duel.days?'Dead heat!':'Rival reached $100K on day '+duel.days))
  body+=button('Challenge a founder','shareFounder('+r.day+')',false)}
-body+=day?button('Back to results','stats()'):button(loss?'Try again':state.lesson==='test'?'Next · Test a second ad':state.lesson==='launch2'?'Next · Compare your ads':state.lesson==='read'?'Next · Plan your ads':over||r.win?'Keep playing':'Back to office',loss?'confirmNew()':'finishReport()')
+body+=day?(historyIndex===undefined?button('Back to results','stats()'):button('Back to profit history','profitHistory('+historyIndex+')')):button(loss?'Try again':state.lesson==='test'?'Next · Test a second ad':state.lesson==='launch2'?'Next · Compare your ads':state.lesson==='read'?'Next · Plan your ads':over||r.win?'Keep playing':'Back to office',loss?'confirmNew()':'finishReport()')
 if(!day&&!loss&&!tut()&&!over&&!r.win){
 let [title,tip,act]=suggested(r)
 if(window.adTycoon3D&&!state.rush)body+=button('Walk to campaign wall','visitWall()',true)
@@ -5182,6 +5336,7 @@ if(!state.rush){save();campaign=state}
 if(!retry&&rushSave?.rush===today)state=rushSave
 else{state=makeRush(today);state.sound=sound;state.fast=fast;state.scores=opponent(today)}
 modal.close();update()
+if(resumeDelivery())return
 if(state.report||state.finished)report()
 else if(state.mid)noon()
 else notice('Beat '+state.rival+' on cash in 3 days.')}
@@ -5314,7 +5469,38 @@ state.seed=realSeed||seed
 if(!real)return
 if(action==='blend')setLine(activeAds(),state.noonMix);modal.close()
 if(action==='stop'){endDay(real,action,list);return}
-advance(real,'Afternoon',()=>endDay(real,action,list))}
+runDelivery(real,'afternoon',action,list)}
+// The market has already rolled. Persist its result before the first animated
+// frame so closing the game cannot cancel a loss or discard a good order.
+function runDelivery(parts,phase,action='hold',branch){
+ state.inFlight={day:state.day,phase,parts,action,branch}
+ resumeDelivery()
+}
+function pendingDelivery(){
+ const job=state.inFlight
+ if(!job)return null
+ if(job.day===state.day&&!state.report&&!state.dispatch&&
+    ['day','morning','afternoon'].includes(job.phase)&&
+    (job.phase==='afternoon')===!!state.mid&&
+    (job.phase!=='afternoon'||Array.isArray(job.branch)&&job.branch.some(b=>b?.selected&&b.action===job.action))&&
+    Array.isArray(job.parts)&&job.parts.length&&job.parts.every(p=>Number.isInteger(p?.ad)&&creatives[p.ad]&&
+      ['units','spend','profit','impr','clicks','rev'].every(k=>Number.isFinite(p[k]))))return job
+ delete state.inFlight
+ return null
+}
+function resumeDelivery(){
+ const job=pendingDelivery()
+ if(!job||running)return false
+ const {parts,phase,action,branch}=job
+ const label=phase==='morning'?'Morning':phase==='afternoon'?'Afternoon':'Day '+state.day
+ advance(parts,label,()=>{
+   if(state.inFlight!==job)return
+   delete state.inFlight
+   if(phase==='morning'){state.mid=parts;update();noon()}
+   else endDay(parts,action,branch)
+ })
+ return true
+}
 function advance(parts,label,done){
 const line=window.adTycoon3D?.freight?.line
 const show=!!line&&!state.fast&&!window.adTycoon3D.reduced
@@ -5366,10 +5552,10 @@ if(!skipBrief&&state.contract&&rescueBrief(source))return
 seedRound(false)
 if(!state.rush&&state.day<=2||state.budget<50){
 let parts=half(state.budget)
-advance(parts,'Day '+state.day,()=>endDay(parts,'hold'))
+runDelivery(parts,'day')
 }else{
 let morning=half(Math.floor(state.budget/2))
-advance(morning,'Morning',()=>{state.mid=morning;update();noon()})}}
+runDelivery(morning,'morning')}}
 function endDay(parts,action,branch){
 let r=settle(parts,action)
 if(!state.rush&&parent!==window){try{parent.postMessage({arcade:'tycoon',score:state.revenue,won:state.finished,label:currency(state.revenue)+' sales · Day '+r.day},'*')}catch{}}
@@ -5656,7 +5842,11 @@ function briefPlan(b,d,q){
  if(b.kind==='pair'){
   const needed=funded.map(i=>pitchThreshold(q.cards[i].budget,q.margin))
   const per=needed.every(n=>n===needed[0])?needed[0]+'+ orders each':funded.map((i,k)=>creatives[i][0]+' '+needed[k]+'+').join(' · ')
-  return {line:(funded.length>2?'Any two must profit. ':'Both ads must profit. ')+per+(d.offer===2?' before rush costs.':'.')}
+  const budget=q.cards[funded[0]].budget
+  const even=funded.every(i=>q.cards[i].budget===budget)
+  const who=funded.length>2?'Any two':'Both'
+  const context=even?'At '+currency(budget)+' per ad, '+who.toLowerCase()+' need ':who+' must profit. '
+  return {line:context+per+(d.offer===2?' before rush costs.':'.')}
  }
  if(b.kind==='reach'){
   const sales=Math.max(orders,Math.ceil(q.spend*2/offers[d.offer][1]))
@@ -11472,8 +11662,9 @@ function introShow(){
  d.scrollTop=0;page.className='ed-stage';titlePlate(idx,page)
  let main=d.querySelector('#edGo'),actions=main.parentElement,alt=(name,fn)=>{let b=document.createElement('button');b.className='ed-minor';b.textContent=name;b.onclick=fn;actions.append(b)}
  direct.textContent='Skip intro →'
- const resume=!!state.ghost||state.day>1||state.lesson!=='choose'
-const play=()=>{leave();if(state.dispatch&&!window.adTycoon3D)return dispatchOrders(false);if(state.report)report();else if(state.mid)noon()}
+ const job=pendingDelivery()
+ const resume=!!job||!!state.ghost||state.day>1||state.lesson!=='choose'
+const play=()=>{leave();if(resumeDelivery())return;if(state.dispatch&&!window.adTycoon3D)return dispatchOrders(false);if(state.report)report();else if(state.mid)noon()}
 const brandStudio=()=>{
  const b=state.brand||{},swatches=['#ff744d','#55ded5','#a1e5a7','#ffbf69','#a58bff']
  page.className='ed-stage ed-brand-stage'
@@ -11527,7 +11718,7 @@ if(resume){
 }else if(state.brandMade)alt('Edit brand',brandStudio)
 direct.onclick=resume?play:brandStudio
 alt('Join challenge',()=>{let code=window.prompt('Enter an Ad Tycoon challenge code');if(code===null)return;let d=Contest.parse(code);if(!d){window.alert('Check the challenge link or code.');return}window.name='';location.hash=d.code;location.reload()});
-alt('Controls & goals',()=>{leave();guide()})
+if(!job)alt('Controls & goals',()=>{leave();guide()})
 
 if(duel){
  direct.textContent='Main career →';direct.onclick=leaveChallenge
@@ -11537,6 +11728,12 @@ if(duel){
   d.querySelector('.ed-copy p').textContent=verdict()||('Reach $100K before day '+duel.days+'. '+(rival?'Same day? Beat '+currency(rival.profit)+' in operating profit.':'A finish on the same day is a tie.'))
   d.querySelector('.ed-note').textContent=(resume?currency(state.cash)+' cash · '+currency(state.revenue)+' sold. ':'Same market schedule. ')+'Your main career stays separate.'
  }
+}
+if(job){
+ main.textContent='Finish '+(job.phase==='day'?'day '+state.day:job.phase)+' →'
+ d.querySelector('.ed-tag').textContent='DAY '+state.day+'   /   ADS IN PROGRESS'
+ d.querySelector('.ed-copy p').textContent=(state.brand?.name||'Your company')+' · Your campaign is saved. Watch the orders come in without paying twice.'
+ d.querySelector('.ed-note').textContent=job.phase==='morning'?'At noon, decide how to spend the rest of your budget.':'Check the receipt to see how much you kept after costs.'
 }
 }
 function escapeAttr(s){return String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}
