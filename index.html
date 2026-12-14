@@ -356,6 +356,22 @@ body.engine-live dialog:not(.manager) .option.chosen{border-color:#72e0bd;backgr
  body.engine-live #game canvas{filter:saturate(1.02) contrast(1.02)}
 }
 @media(prefers-reduced-motion:reduce){#game canvas{filter:none}}
+
+/* WebKit can paint a light native face over dark menus. Keep the native
+   picker and keyboard controls, drawing only the closed face ourselves. */
+@media (forced-colors:none){
+ body select:not([multiple]){
+  -webkit-appearance:none;
+  appearance:none;
+  background-image:linear-gradient(45deg,transparent 49%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 51%)!important;
+  background-size:5px 5px!important;
+  background-position:right 12px center,right 7px center!important;
+  background-repeat:no-repeat!important;
+  padding-right:22px!important;
+  text-overflow:ellipsis;
+ }
+ body select:not([multiple]) option{color:CanvasText;background:Canvas}
+}
 </style><style>:root{--ink:#102826;--panel:#16332f;--gold:#ffd397;--green:#b3f2b0;--muted:#c1d4cc} body{font-family:system-ui,sans-serif;font-weight:550} #brand{display:none} #coach,#dock,.box,dialog{background:#122e2bf5;border:1px solid #39645a;box-shadow:0 4px 20px #10282730} button,.option,#roomBar button,#roomBar #roomList{background:#28423e;color:#ffedcc;box-shadow:none;border-color:#17312f} .adCard .desc,.desc{color:#d2dfdb} .primary,button.primary{background:#ffd28a;color:#172823} #hint p{font-size:14px} @media(max-width:760px){#hint p{font-size:13px}}
 .edition,.edition *{box-sizing:border-box;letter-spacing:normal;text-shadow:none}
 .edition{background:#071d19;color:#faf5e6;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;position:fixed;inset:0;isolation:isolate;overflow:auto;z-index:1200;text-align:left;user-select:none;color-scheme:dark}
@@ -487,7 +503,7 @@ body.engine-live dialog:not(.manager) .option.chosen{border-color:#72e0bd;backgr
 .mgrid label{margin-top:10px;color:#3d5364;font-size:13px;display:block;font-weight:550;letter-spacing:0;text-transform:none}
 .manager .minputs input,.manager .mgrid label select{margin-top:5px;width:100%;background:#f8fafc;padding:8px;font-weight:550;display:block}
 .minputs label{flex:1;min-width:0;margin-top:0}.mquick{gap:6px;margin-top:7px}
-.manager .mquick button{font-size:12px;padding:5px;flex:1}
+.manager .mquick button{min-height:44px;font-size:14px;padding:5px;flex:1}
 .manager label.mcheck{display:flex;align-items:center;gap:7px}
 .manager .mcheck input{accent-color:#08785f;width:17px;height:17px}
 .mmath{padding:9px 0;margin-top:12px;border-top:1px solid var(--mb)}
@@ -526,7 +542,7 @@ body.engine-live dialog:not(.manager) .option.chosen{border-color:#72e0bd;backgr
 #modal.manager .spendRead.low{color:#793902;background:#fff0d6}
 @media(pointer:coarse),(max-width:660px){
  #modal.manager .mquick button,#modal.manager .mfoot button,#modal.manager .mtabs button,#modal.manager .minputs input,#modal.manager .mbuyer select{min-height:44px}
- #modal.manager .mquick button{font-size:14px}
+
  #modal.manager .minputs input,#modal.manager .mbuyer select{font-size:16px}
 }
 
