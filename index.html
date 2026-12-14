@@ -1449,6 +1449,44 @@ body.three-live dialog.briefRescue button.wide{min-height:44px}
  body.three-live .clientBrief .briefSheet p{margin:2px 0}
  body.three-live .clientBrief .crewButtons button{min-height:44px}
 }
+#modal.retryDesk{width:min(94vw,480px);max-height:95dvh;padding:16px;margin:auto;background:#101e30;line-height:1.3;font:600 15px/1.35 system-ui}
+#modal.retryDesk[open]{display:grid;gap:12px}
+#modal.retryDesk h2{font-size:23px;margin:0}
+#modal.retryDesk p{margin:6px 0;font-size:14px;color:#cedcec}
+#modal.retryDesk button{min-height:46px;border-radius:11px;border:1px solid #40536d;background:#1b2c44;color:#fff4e4;box-shadow:none;padding:7px;font-size:14px;margin:0}
+#modal.retryDesk [aria-pressed=true]{color:#8ff8d1;border-color:#6adcb7;background:#113d3d}
+.retryOptions,.retryCases,.retryBudget{display:grid;gap:6px}
+.retryOptions{grid-template-columns:repeat(2,1fr)}
+#modal.retryDesk .retryOptions button{text-align:left;display:block}
+.retryOptions span{display:block;font:500 13px/1.32 system-ui;color:#d6e2ef;margin-top:4px}
+#modal.retryDesk #retryReason{color:#ffc47a;margin-bottom:0}
+.retryBudget{grid-template-columns:48px auto 48px;text-align:center;background:#081523;border-radius:13px;padding:4px;align-items:center}
+.retryBudget span{color:#c7d8eb;font-size:13px}
+.retryBudget b{display:block;color:#79ebc9;font-size:23px;line-height:1.22}
+#modal.retryDesk .retryBudget button{font-size:22px}
+#retryNeed{padding:8px 0;font-size:14px}
+.retryCases{grid-template-columns:repeat(3,minmax(0,1fr))}
+#retryResult{display:block;text-align:center;padding:10px 0}
+#modal.retryDesk #retrySave{background:#ffb36c;color:#251a1a;width:100%;font-size:16px}
+#modal.retryDesk #retryBack{padding-inline:14px}
+.retryLeft,.retryRight{min-width:0;overflow-wrap:anywhere}
+@media(max-height:690px),(max-width:360px){
+ #modal.retryDesk[open]{padding:10px;gap:8px}
+ #modal.retryDesk p,#modal.retryDesk button,#retryNeed{font-size:13px}
+ #modal.retryDesk button{padding:5px}
+ #retryResult{font-size:14px;padding:7px 0}
+}
+@media(min-width:550px) and (max-height:510px){
+ #modal.retryDesk[open]{grid-template-columns:1fr 1.05fr;width:min(97vw,820px);gap:12px;align-items:center;max-height:97dvh}
+}
+
+.retryArt{display:flex;overflow:hidden;gap:3px;height:80px;border-radius:7px;margin:0 0 6px}
+.retryArt svg{flex:1;min-width:0;height:100%;width:auto;border-radius:0;background:#0e1a2b}
+.retryArt:has(svg:nth-child(3)){display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr}
+.retryArt:has(svg:nth-child(5)){grid-template-columns:repeat(3,1fr)}
+.retryArt:has(svg:nth-child(3)) svg{width:100%;min-height:0}
+@media(max-height:690px),(max-width:360px){.retryArt{height:52px}}
+@media(max-height:510px){.retryArt{display:none!important}}
 
 /* Day one puts the money earned above the next decision. */
 #modal.firstTicket{width:min(470px,96vw);padding:17px;max-height:96dvh}
@@ -5751,6 +5789,112 @@ if(raceDone()&&(!rushBest||rushBest.date!==state.rush||rushBest.cash<state.cash)
 update()
 if(!state.rush&&(r.win||r.day===21||state.cash<25))Contest.complete(0,r.win&&(raceOpponent()?verdict().includes(' won'):!duel?r.day<=21:r.day<duel.days));if(r.cup?.title||r.pop?.stamp||r.award||r.install||r.win||r.previous<level()||r.prizes.length||raceDone())chime();else tone(r.profit>0?740:160,.25)
 closeShift(r)}
+// Only settled receipts and known market settings inform a recovery plan.
+// Changing a preview never rolls delivery or consumes cash or a reshoot.
+function recoveryReady(r){
+ return r&&state.report&&state.log.at(-1)===r&&r.profit<=0&&state.cash>=25&&
+   !state.rush&&!tut()&&!running&&!state.mid&&!state.dispatch&&!pendingPerk()
+}
+function recoveryChoices(){
+ const base=wallDraft()
+ // If yesterday exhausted the visitor pool, settlement already chose Broad.
+ const room=base.audience===2?cap(0,2):100000
+ const keep={...base,budget:Math.max(25,Math.min(room,base.budget,Math.floor(state.cash*.4)))}
+ const q=wallQuote(keep)
+ // Rank a single alternative by its remaining reach, buyer intent and wear.
+ // Use the same audience and offer so the comparison is easy to interpret.
+ const candidates=creatives.map((c,i)=>({
+   i,score:groups[base.audience].fit[i]*c[1]*c[5]*(1-(state.fatigue[i]||0))*
+     Math.min(1,q.cards[i].capacity/keep.budget)
+ })).filter(x=>unlocked(x.i))
+ const ranked=candidates.sort((a,b)=>b.score-a.score)
+ const best=ranked.find(x=>!base.ads.includes(x.i))||ranked[0]
+ const swap={...keep,ads:[best.i]}
+ const tired=Math.max(...base.ads.map(i=>wear(i)))
+ const stressed=base.ads.some(i=>q.cards[i].over)
+ const solo=creatives[best.i][0]
+ const next=wear(best.i)
+ const hint=next===0?'Fresh · 0% fatigue.':'One pitch · '+next+'% fatigue.'
+ return {keep,swap,solo,hint,suggest:(stressed&&!wallQuote(swap).cards[best.i].over)||(tired>=30&&next<tired)?1:0}
+}
+function recoveryMath(d,n){
+ const q=wallQuote(d)
+ const rush=d.offer===2?Math.max(0,n-stock())*30:0
+ const profit=n*q.margin-q.spend-rush-(state.fee||0)
+ return {...q,rush,profit,cash:state.cash+profit+(state.fee||0)}
+}
+function applyRecovery(r,d){
+ if(!recoveryReady(r))return false
+ const previous=state.optimize
+ state.report=false
+ state.optimize='sales'
+ if(!pinPlan(d)){
+   state.report=true
+   state.optimize=previous
+   return false
+ }
+ finishReport()
+ notice('Plan saved · Check Ads Manager or launch when ready.')
+ return true
+}
+function recoveryDesk(){
+ const r=state.log.at(-1)
+ if(!recoveryReady(r))return
+ const plans=recoveryChoices()
+ let active=plans.suggest,budget=plans.keep.budget
+ const original=activeAds(),worst=Math.max(...original.map(i=>wear(i)))
+ const name=original.length===1?creatives[original[0]][0]:'Keep '+original.length+' ads'
+ const same=original.length===1?'Fatigue '+worst+'%.':'Keep your budget split.'
+ const context=r.optimize==='clicks'?'Both plans switch to Purchases.':'Both plans target purchases.'
+ const option=(k,title,hint)=>{
+   const ads=k?plans.swap.ads:original
+   return '<button data-retry="'+k+'"><div class="retryArt">'+ads.map(i=>pitchArt(i)).join('')+'</div><b>'+title+'</b><span>'+hint+'</span></button>'
+ }
+ const dollars=Math.min(state.cash,100000,state.audience===2?cap(0,2):100000)
+ const limit=Math.max(25,Math.min(dollars,Math.max(25,state.cash-25)))
+ modal.className='retryDesk'
+ modal.dataset.close='false'
+ modal.innerHTML='<div class="retryLeft"><div class="row"><h2>Plan a retry</h2><button id="retryBack">Back</button></div>'+
+   '<p>'+context+' '+audiences[plans.keep.audience]+' · '+offerLabel(state.offer)+'.</p>'+
+   '<div class="retryOptions">'+option(0,name,same)+option(1,plans.solo,plans.hint)+'</div>'+
+   '<p id="retryReason"></p></div>'+
+   '<section class="retryRight"><div class="retryBudget"><button id="retryLess" aria-label="Lower spend">−</button><span>Ad spend<b id="retryAmount"></b></span><button id="retryMore" aria-label="Raise spend">+</button></div>'+
+   '<div id="retryNeed"></div><div class="retryCases"><button id="retryNone">No orders</button><button id="retryEven"></button><button id="retryExtra"></button></div>'+
+   '<output id="retryResult" aria-live="polite"></output><button id="retrySave">Save plan · Launch later</button></section>'
+ modal.scrollTop=0
+ const draft=()=>({...(active?plans.swap:plans.keep),budget})
+ function preview(n){
+   const q=recoveryMath(draft(),n)
+   for(const b of modal.querySelectorAll('.retryCases button'))b.setAttribute('aria-pressed',Number(b.dataset.orders)===n)
+   $('retryResult').innerHTML='<b class="'+(q.profit<0?'red':'green')+'">'+plusCash(q.profit)+' profit</b> · '+currency(q.cash)+' cash'+(q.rush?'<br>'+currency(q.rush)+' rush costs included':'')
+ }
+ function draw(){
+   const d=draft(),q=wallQuote(d)
+   for(const b of modal.querySelectorAll('[data-retry]'))b.setAttribute('aria-pressed',Number(b.dataset.retry)===active)
+   $('retryAmount').textContent=currency(budget)
+   $('retryLess').disabled=budget<=25
+   $('retryMore').disabled=budget>=limit
+   const over=d.ads.find(i=>q.cards[i].over)
+   $('retryReason').textContent=q.reserve<25?'No sales would leave less than $25 for another ad.':
+    over!==undefined?'Over the reach estimate for '+creatives[over][0]+'. Try less spend.':
+    active&&original.length===1&&worst>0?'Tired ads get fewer clicks. Rest '+name+' to recover '+Math.min(worst,20)+' points.':
+    active&&original.length>1?'Only '+plans.solo+' will run. Your other ads rest.':'Keep '+currency(q.reserve)+' in reserve if nobody buys.'
+   $('retryNeed').textContent=currency(q.margin)+' per sale before ads. '+orderCount(q.orders)+' to cover costs'+(d.offer===2&&q.orders>stock()?' including rush fees':'')+'. Try an outcome.'
+   for(const [i,id] of ['retryNone','retryEven','retryExtra'].entries()){
+     const n=[0,q.orders,q.orders+1][i],b=$(id)
+     b.dataset.orders=n
+     if(i)b.textContent=orderCount(n)
+     b.onclick=()=>preview(n)
+   }
+   preview(q.orders)
+ }
+ for(const b of modal.querySelectorAll('[data-retry]'))b.onclick=()=>{active=Number(b.dataset.retry);draw()}
+ $('retryLess').onclick=()=>{budget=Math.max(25,Math.floor(budget*.75));draw()}
+ $('retryMore').onclick=()=>{budget=Math.min(limit,Math.ceil(budget*1.25));draw()}
+ $('retryBack').onclick=()=>closingTime(r)
+ $('retrySave').onclick=()=>applyRecovery(r,draft())
+ draw()
+}
 // Noon choices quote the whole day, including costs already paid and any
 // stock used by the morning. A fee reduces profit but already left the bank.
 function orderCount(n){return n+' order'+(n===1?'':'s')}
@@ -5943,6 +6087,7 @@ function lossAdvice(r){
   if(r.rushFee)return 'Overtime cost '+currency(r.rushFee)+'. Restock at the freight lift or test the base offer.'
   if(r.fee&&r.profit+r.fee>=0&&r.profit<=0)return 'Sales covered the ads and product costs. Today’s '+currency(r.fee)+' in extra fees used up the profit.'
   if(!r.units)return 'You spent '+currency(r.spend)+' and sold nothing. Check the audience and offer before spending more.'
+  if(r.profit<0&&r.units)return 'Each sale left '+currency(r.margin)+' before ads. Buyers cost '+cpa(r)+' each. Try less spend or a different pitch.'
   return r.tip
 }
 function saferPlan(){
@@ -5957,10 +6102,10 @@ function closingTime(r){
   const delta=noonComparison(r)?.delta||0
   const worst=out?'You need $25 for another campaign.':state.cash-state.budget<25?'One empty day could close the business.':''
   const line=r.profit>0?r.tip:lossAdvice(r)
-  const risk=state.cash-state.budget<25||r.profit<=0&&state.optimize==='clicks'
+  const risk=state.cash-state.budget<25
   const nextBudget=Math.min(state.budget,Math.max(25,Math.floor(state.cash*.4)))
   const prize=[...(r.honors||[]).map(name=>'Golden Hour · '+name),...(r.award?[r.award]:[]),...(r.promotion?[r.promotion]:[]),...(r.install?[r.install]:[]),...r.prizes].filter(p=>!r.brief?.pay||!p.startsWith('Client fee +'))
-  const plan=out?null:risk?['Plan a purchase test','Budget '+currency(nextBudget)+' · Keep '+currency(state.cash-nextBudget)+' in reserve.','saferPlan()']:suggested(r)
+  const plan=out?null:recoveryReady(r)?['Compare retry plans','Keep your ads or test one pitch. Preview the cash risk.','recoveryDesk()']:risk?['Plan a purchase test','Budget '+currency(nextBudget)+' · Keep '+currency(state.cash-nextBudget)+' in reserve.','saferPlan()']:suggested(r)
   modal.className='call closingTime';modal.dataset.close='false'
   modal.innerHTML='<div class="books"><div class="row"><small>DAY '+r.day+'   /   CLOSE OF BUSINESS</small><b>'+currency(state.cash)+' cash</b></div>'+
     '<h2>'+(r.pop&&!out?'Ads · ':'')+(out?'Out of cash':r.profit===0?'Broke even':currency(Math.abs(r.profit))+(r.profit>0?' profit':' loss'))+'</h2>'+
