@@ -4674,6 +4674,22 @@ function seriesState(){
  for(const r of current)if(r.match.won)wins[r.match.series.side]++
  return {number,current,previous,wins,pace:[median('profit'),median('units')],flags:last?.flags||0}
 }
+function rivalReply(i,name,book,fallback){
+ const last=book.previous.concat(book.current).reverse().find(r=>r.match.name===name)?.match
+ if(!last)return fallback
+ if(last.won&&book.wins[i]>=2)return i?'Stop buying all the tape.':'I need a new accountant.'
+ if(last.won)return i?'My mum ordered yours. Twice.':'I counted twice. You won.'
+ if(last.score===last.target)return i?'A photo finish. Again?':'A tie? Keep the change.'
+ return i?'Need a bigger mailroom?':'Want to borrow my pencil?'
+}
+function flagRoute(wins,played,side){
+ const total=wins[0]+wins[1],left=5-played
+ if(total>=3&&wins.every(Boolean))return 'secured'
+ if(total+left<3)return 'out'
+ if(left===1&&!wins[1-side])return 'switch'
+ if(total>=2&&wins[1-side])return 'clinch'
+ return total+left===3?'must':'open'
+}
 function rivalCard(i=state.challenger??0,day=state.day,book=seriesState()){
  const tier=Math.min(10,Math.max(0,Math.floor((day-3)/3)))
  const base=i?8+tier*8:100+tier*150
@@ -4682,7 +4698,8 @@ function rivalCard(i=state.challenger??0,day=state.day,book=seriesState()){
    ['We invoice the tooth fairy.','We buy confetti by the piece.','We split the bill. Then we split the tip.']
  const name=i?'Volume Club':'Penny Lane'
  const acquired=state.takeover===name
- return {name:acquired?(i?'Gate Crashers':'Exact Change'):name,line:copy[(book.number-1)%3],
+ const firm=acquired?(i?'Gate Crashers':'Exact Change'):name
+ return {name:firm,line:rivalReply(i,firm,book,copy[(book.number-1)%3]),
    target,adapted:target>base,unit:i?'orders':'profit',score:r=>i?r.units:r.profit}
 }
 function rivalEntry(i){
@@ -4699,8 +4716,14 @@ function leagueOrders(side,budget=state.budget,book=seriesState()){
 }
 function seriesAdvice(book){
  const [a,b]=book.wins,remaining=5-book.current.length
- if(a&&b&&a+b>=3)return 'Flag secured. Finish the series for more medals.'
- if(a+b+remaining<3||(!a&&!b&&remaining<2))return 'Flag out of reach. You can still earn medals.'
+ const side=state.challenger??0
+ const route=flagRoute(book.wins,book.current.length,side)
+ if(route==='secured')return 'Flag secured. Play for medals.'
+ if(route==='out')return 'Flag out of reach. Play for medals.'
+ if(route==='switch'&&state.mid)return 'Rival locked. This match can still earn a medal, but the flag is out of reach.'
+ if(route==='switch')return 'Only a win over '+rivalCard(1-side,state.day,book).name+' can save the flag. Switch rivals.'
+ if(route==='clinch')return 'Beat '+rivalCard(side,state.day,book).name+' now to secure the flag.'
+ if(route==='must')return 'Win all '+remaining+' remaining matches. '+(a+b?'Beat '+rivalCard(a?1:0,state.day,book).name+' at least once.':'Beat both rivals.')
  if(a&&!b||b&&!a)return 'You still need a win over '+rivalCard(a?1:0,state.day,book).name+'.'
  return 'Win '+(3-a-b)+' more '+(3-a-b===1?'match':'matches')+' for the flag.'
 }
@@ -4734,8 +4757,11 @@ function leagueResult(r){
  const m=r.match,s=m.series
  const fmt=x=>m.unit==='profit'?currency(x):x
  const outcome=m.won?'Medal #'+m.medals+(m.prize?' +1 reshoot':''):r.profit<=0?'Need positive profit':m.score===m.target?'Tie · Beat their score':'Needed '+fmt(m.target+1-m.score)+' more '+m.unit
+ const route=s&&flagRoute(s.wins,s.round,s.side)
+ const stakes=route==='switch'?' · Face '+rivalCard(1-s.side).name+' next for the flag':
+   route==='secured'?' · Flag secured':route==='out'?' · Medals only now':route==='must'?' · Win every remaining match':''
  const next=!s?'':s.flag?'<br><strong class="flagWin">★ Series won · Flag #'+s.flags+' on your stock shelf!</strong>':
-   s.round===5?'<br>Series over · Fresh targets tomorrow.':' · Match '+s.round+'/5'
+   s.round===5?'<br>Series over · '+(s.wins[0]+s.wins[1]>=3?'Beat both rivals next time.':'Win three and beat both rivals next time.'):' · Match '+s.round+'/5'+stakes
  return '<p class="'+(m.won?'earned':'matchMiss')+'">'+m.name+' · '+fmt(m.score)+' vs '+fmt(m.target)+' '+m.unit+' · '+outcome+next+'</p>'
 }
 function leagueCount(n,name){return n+' '+name+(n===1?'':'s')}
@@ -4766,8 +4792,10 @@ function leagueDesk(){
  const cards=[0,1].map(i=>{
    const rival=rivalCard(i,state.day,book),selected=i===(state.challenger??0)
    const target=i?rival.target+' orders':currency(rival.target)+' profit'
+   const route=flagRoute(book.wins,book.current.length,i)
+   const action=locked?'':route==='clinch'?'Win for flag':route==='switch'?'Medal only':''
    return '<button data-race-side="'+i+'" aria-pressed="'+selected+'" '+(locked?'disabled':'')+'>'+
-    rivalFace(i)+'<small>'+(selected?'✓ Selected':'Challenge')+'</small><b>'+rival.name+'</b><span class="seriesRecord">'+leagueCount(book.wins[i],'win')+' this series</span><span>Beat '+target+'</span>'+
+    rivalFace(i)+'<small>'+(selected?'✓ ':'')+(action||(selected?'Selected':'Challenge'))+'</small><b>'+rival.name+'</b><span class="seriesRecord">'+leagueCount(book.wins[i],'win')+' this series</span><span>Beat '+target+'</span>'+
     '<strong>'+orderCount(leagueOrders(i,state.budget,book))+' to win</strong><em>“'+rival.line+'”</em></button>'
  }).join('')
  const rounds=Array.from({length:5},(_,i)=>{
