@@ -1601,7 +1601,7 @@ body.three-live dialog.briefRescue button.wide{min-height:44px}
 #modal.repeatBook h2{font-size:23px}
 .repeatDesk header{display:flex;align-items:center;background:linear-gradient(120deg,#283a51,#102138);border-radius:14px;gap:12px;font-size:14px}
 .repeatDesk header b{font-size:19px;color:var(--tint)}
-.repeatDesk svg{width:96px}
+.repeatDesk header svg{width:96px}
 #modal.repeatBook p{font:500 15px/1.28 system-ui;color:#cadeec;margin:10px 0}
 .repeatPrices{display:flex;gap:6px}
 #modal.repeatBook .repeatPrices button{width:50%;border-radius:12px;background:#1b293c;border:1px solid #40536b;color:#e8efff;font-size:22px;padding:8px;min-height:48px;margin:0}
@@ -1616,7 +1616,7 @@ body.three-live dialog.briefRescue button.wide{min-height:44px}
  #modal.repeatBook{padding:9px 12px;max-height:97dvh}
  #modal.repeatBook p,#repeatBill .row{font-size:13px;margin:4px 0;padding:0}
  #modal.repeatBook .repeatPrices button{padding:3px;font-size:17px}
- .repeatDesk svg{width:68px}
+ .repeatDesk header svg{width:68px}
  .repeatDesk header b{font-size:16px}
  #repeatBill{padding:8px}
 }
@@ -4187,7 +4187,7 @@ function labelShop(){
      (id?b.fit:'Original '+designs[designId(home)].name+' design.')+' '+currency(unit)+' margin now.<br>'+currency(rows.reduce((n,r)=>n+r.rev+(r.repeat?.receipts||0),0))+' sales · '+plusCash(profit)+' operating profit'+(id?' · '+(labelTrust(id)*2)+'% trust effect':''),
      'switchLabel('+id+')',active,active||state.cash<fee+25)
  }).join('')
- panel('Brand house',repeatLink()+reviewLink()+'<p>Run one label per day. Share cash, equipment and ad fatigue. Each launch costs $300 once. Keep $25 for ads.</p>'+cards+
+ panel('Brand house',repeatLink()+guestLink()+reviewLink()+'<p>Run one label per day. Share cash, equipment and ad fatigue. Each launch costs $300 once. Keep $25 for ads.</p>'+cards+
  '<p>New labels earn 2% more chance of a sale per clean shipping day. Rush fees count against you. Last three days with orders count.</p>'+button('Back to office','modal.close()',false))
  modal.classList.add('labelBook')
 }
@@ -6399,7 +6399,7 @@ roomSync();shiftHUD();save()}
 function milestones(){
 if(running)return
 if(state.rush){raceLobby();return}
-panel('Your empire',marketNote()+honorLink()+founderRecord()+empireMenu()+(state.finished?'':'<p>Reach $100,000 in sales in 21 days. Collect cash bonuses along the way. Office moves are free.</p>')+repeatLink()+reviewLink()+(canTrade()?button('Brand house · Manage labels','labelShop()'):'')+deskProgress()+closetLink()+leagueLink()+badge(offices[level()]+' · '+currency(state.revenue)+' in sales')+missions.map(([title,desc,amt,progress,target],i)=>'<div class="summary">'+row(title,state.earned.includes(i)?'Earned +'+currency(amt):'+'+currency(amt),'green')+'<span class="sub">'+desc+'</span><div class="track"><div class="fill" style="width:'+Math.min(100,state.earned.includes(i)?100:100*progress()/target)+'%"></div></div></div>').join('')+perkSummary()+'<p>Studio at $2K · HQ at $15K · Penthouse at $50K</p>'+button('Back to office','modal.close()'))}
+panel('Your empire',marketNote()+honorLink()+founderRecord()+empireMenu()+(state.finished?'':'<p>Reach $100,000 in sales in 21 days. Collect cash bonuses along the way. Office moves are free.</p>')+repeatLink()+guestLink()+reviewLink()+(canTrade()?button('Brand house · Manage labels','labelShop()'):'')+deskProgress()+closetLink()+leagueLink()+badge(offices[level()]+' · '+currency(state.revenue)+' in sales')+missions.map(([title,desc,amt,progress,target],i)=>'<div class="summary">'+row(title,state.earned.includes(i)?'Earned +'+currency(amt):'+'+currency(amt),'green')+'<span class="sub">'+desc+'</span><div class="track"><div class="fill" style="width:'+Math.min(100,state.earned.includes(i)?100:100*progress()/target)+'%"></div></div></div>').join('')+perkSummary()+'<p>Studio at $2K · HQ at $15K · Penthouse at $50K</p>'+button('Back to office','modal.close()'))}
 function adjust(dir){
 if(state.lesson==='budget'){state.budget=100;state.lesson='launch'}
 else{let opts=budgets.concat(state.cash).filter(n=>n<=Math.min(state.cash,100000)).sort((a,b)=>a-b)
@@ -7544,7 +7544,7 @@ function repeatTier(id=state.label||0){
  const n=state.followUp?.[id]
  return n===0||n===1?n:-1
 }
-function repeatQuote(id,tier,care=customerReply(id)?.kind==='care'){
+function repeatQuote(id,tier,care=customerReply(id)?.kind==='care',deal=bookedHost(id)){
  const item=extrasCatalog[id]
  if(!item||![0,1].includes(tier))return null
  const last=labelHistory(id).at(-1)
@@ -7556,19 +7556,27 @@ function repeatQuote(id,tier,care=customerReply(id)?.kind==='care'){
  // to the premium. Previous overtime predicts more returns on this batch.
  const interest=buyers*item.rates[tier]+(tier?fans*11:0)
  const trust=labelTrust(id)
- const ordered=Math.min(buyers,Math.floor(interest*(100+trust*2)/10000))
+ const solo=Math.min(buyers,Math.floor(interest*(100+trust*2)/10000))
+ const host=deal&&guestHosts[deal.index]
+ const followers=host?groups.reduce((n,g)=>n+(host.fans.includes(g.audience)?g.units:0),0):0
+ const ordered=Math.min(buyers,solo+(host?Math.floor(followers*host.lift/100):0))
  const baseRate=(tier?12:5)+(last?.rushFee?15:0)+(last?.offer===1&&tier?12:0)
  const returnRate=care?Math.max(0,baseRate-(last?.rushFee?15:8)):baseRate
  const returned=Math.floor(ordered*returnRate/100)
  const receipts=(ordered-returned)*price,goods=ordered*(item.cost+Number(care))
  const saved=Math.floor(ordered*baseRate/100)-returned
- return {...(care?{saved,gain:saved*price-ordered}:{}),id,tier,from:last?.day||0,buyers,fans,trust,price,ordered,returned,returnRate,receipts,goods,profit:receipts-goods}
+ const fee=host?(deal.flat?host.flat:Math.round(receipts/10)):0
+ const gain=saved*price-ordered+(host&&!deal.flat?Math.round((receipts-saved*price)/10)-fee:0)
+ const profit=receipts-goods-fee
+ const soloProfit=(solo-Math.floor(solo*returnRate/100))*price-solo*(item.cost+Number(care))
+ return {...(host?{host:{...deal,fee,fans:followers,extra:ordered-solo,net:profit-soloProfit}}:{}),...(care?{saved,gain}:{}),id,tier,from:last?.day||0,buyers,fans,trust,price,ordered,returned,returnRate,receipts,goods,profit}
 }
 function settleRepeat(r){
  if(state.rush||r.repeat)return
  const id=r.label||0,tier=repeatTier(id)
  if(tier<0)return
  const q=repeatQuote(id,tier)
+ if(state.guest)delete state.guest[id]
  if(!q?.ordered)return
  r.repeat=q
  state.revenue+=q.receipts
@@ -7589,8 +7597,8 @@ function repeatResult(r){
  if(!q)return ''
  const item=extrasCatalog[q.id]
  return '<div class="popResult"><b>'+item.kind+' · '+q.ordered+' repeat orders · '+q.returned+' returned</b><br>'+
-  currency(q.receipts)+' after refunds − '+currency(q.goods)+' costs = '+plusCash(q.profit)+' profit.'+
-  (q.returned?' Returned items still cost '+currency(q.returned*item.cost)+' to make.':' “'+item.quote+'”')+'</div>'
+  currency(q.receipts)+' after refunds − '+currency(q.goods)+' costs'+(q.host?' − '+currency(q.host.fee)+' host fee':'')+' = '+plusCash(q.profit)+' profit.'+
+  (q.host?' '+guestHosts[q.host.index].name+' brought '+q.host.extra+' extra orders · '+plusCash(q.host.net)+' vs solo.':q.returned?' Returned items still cost '+currency(q.returned*item.cost)+' to make.':' “'+item.quote+'”')+'</div>'
 }
 function repeatLink(){
  if(!canTrade())return ''
@@ -7599,6 +7607,7 @@ function repeatLink(){
 }
 function setRepeat(id,tier,day){
  if(!canTrade()||id!==(state.label||0)||state.day!==day||![-1,0,1].includes(tier))return false
+ if(state.guest&&tier!==repeatTier(id))delete state.guest[id]
  state.followUp||={}
  state.followUp[id]=tier
  modal.close();update()
@@ -7615,12 +7624,12 @@ function repeatShop(){
  '<div class="repeatPrices">'+item.prices.map((n,i)=>'<button data-price-tier="'+i+'">'+currency(n)+'<span>'+(i?'Full price':'Value')+'</span></button>').join('')+'</div>'+
  '<p id="repeatHint"></p></div><div class="repeatNumbers"><div id="repeatBill" aria-live="polite"></div>'+
  '<button id="saveRepeat" class="wide primary"></button>'+
- (old>=0?'<button id="stopRepeat" class="wide">Pause this offer</button>':'')+'</div></section>')
+ (old>=0?'<button id="stopRepeat" class="wide">Pause this offer'+(bookedHost(id)?' & drop host':'')+'</button>':'')+'</div></section>')
  modal.classList.add('repeatBook')
  function draw(){
-   const q=repeatQuote(id,tier)
+   const q=repeatQuote(id,tier,undefined,tier===old?bookedHost(id):null)
    for(const b of modal.querySelectorAll('[data-price-tier]'))b.setAttribute('aria-pressed',+b.dataset.priceTier===tier)
-   const other=repeatQuote(id,1-tier)
+   const other=repeatQuote(id,1-tier,undefined,1-tier===old?bookedHost(id):null)
    const gap=Math.abs(q.profit-other.profit)
    const best=other.profit>q.profit?other:q
    const reason=Math.max(q.returnRate,other.returnRate)>12?
@@ -7632,9 +7641,10 @@ function repeatShop(){
     row('Repeat orders · '+q.ordered,currency(q.ordered*q.price))+
     row('Refunds · '+q.returned,'−'+currency(q.returned*q.price))+
     row(q.saved!=null?'Costs incl. $1 padding':'Make & ship','−'+currency(q.goods))+
+    (q.host?row(guestHosts[q.host.index].name+' fee','−'+currency(q.host.fee)):'')+
     row('Extra profit',plusCash(q.profit),'green')+
     '<p>'+(q.saved!=null?'Padding changes profit by '+plusCash(q.gain)+'.':q.ordered?'Paid at close. Returns still cost '+currency(item.cost)+' each.':'No repeat orders yet. Get more buyers or try the lower price.')+'</p>'
-   $('saveRepeat').textContent=old===tier?'Keep '+currency(q.price)+' offer':'Offer at '+currency(q.price)+' · No fee'
+   $('saveRepeat').textContent=bookedHost(id)&&old!==tier?'Switch to '+currency(q.price)+' · Drop host':old===tier?'Keep '+currency(q.price)+' offer':'Offer at '+currency(q.price)+' · No fee'
  }
  for(const b of modal.querySelectorAll('[data-price-tier]'))b.onclick=()=>{tier=+b.dataset.priceTier;draw()}
  $('saveRepeat').onclick=()=>setRepeat(id,tier,day)
@@ -7649,6 +7659,75 @@ function extraArt(id){
   '<rect x="14" y="22" width="92" height="64" rx="14" fill="#389ca6" stroke="#a2ffde" stroke-width="4"/><path d="M60 32V76M40 44L80 65M40 65L80 44" stroke="#defffd" stroke-width="7" stroke-linecap="round"/>'
  ]
  return '<svg aria-hidden="true" viewBox="0 0 120 96">'+art[id]+'</svg>'
+}
+// Guest hosts work one follow-up for one label. No charge until settlement.
+const guestHosts=[
+ {name:'Rae',fans:[1,3],color:'#ffb474',line:'I review hotels by how late they let me leave.',flat:65,lift:20},
+ {name:'Sol',fans:[4,5,2],color:'#87efcc',line:'My podcast has a 98% fall-asleep rate.',flat:80,lift:24},
+ {name:'Bo',fans:[0,6,7],color:'#dfaeff',line:'I unbox gifts before anyone can stop me.',flat:45,lift:16}
+]
+function bookedHost(id=state.label||0){
+ const deal=state.guest?.[id]
+ return !state.rush&&deal&&deal.from===labelHistory(id).at(-1)?.day?deal:null
+}
+function guestLink(){
+ const id=state.label||0
+ if(!canTrade()||repeatTier(id)<0||!labelHistory(id).at(-1)?.units)return ''
+ const deal=bookedHost()
+ return button('Guest creators · '+(deal?guestHosts[deal.index].name+' booked':'Compare fees'),'hostShop()',false)
+}
+function hostTerms(id,tier,index,flat){
+ const from=labelHistory(id).at(-1)?.day
+ return repeatQuote(id,tier,undefined,{index,flat,from})
+}
+function signHost(id,day,tier,index,flat){
+ if(!canTrade()||id!==(state.label||0)||day!==state.day||tier<0||tier!==repeatTier(id))return false
+ if(index===-1&&bookedHost(id))delete state.guest[id]
+ else{
+  if(![0,1,2].includes(index)||typeof flat!=='boolean'||bookedHost(id))return false
+  const q=hostTerms(id,tier,index,flat)
+  if(!(q?.host?.net>0))return false
+  state.guest||={}
+  state.guest[id]={index,flat,from:q.from}
+ }
+ modal.close();update()
+ notice(index===-1?'Booking canceled. No fee.':guestHosts[index].name+' booked for one follow-up.')
+ return true
+}
+function hostPortrait(i){
+ const h=guestHosts[i]
+ const hats=['<path fill="#df4f40" d="M8 26V14Q24 -4 40 14V26Z"/><path d="M9 22H46" stroke="#fff0b0" stroke-width="5"/>',
+ '<path d="M5 32V22A19 19 0 0 1 43 22V32" fill="none" stroke="#45265c" stroke-width="6"/><path d="M4 22V37M44 22V37" stroke="#c996ff" stroke-width="7"/>',
+ '<path fill="#813481" d="M6 27Q-2 9 12 12Q15 -3 25 6Q38 -1 38 12Q51 9 42 26L25 17Z"/>']
+ return '<svg aria-hidden="true" width="44" height="44" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="'+h.color+'"/><rect x="8" y="10" width="32" height="36" rx="14" fill="'+['#fcbd98','#cd8460','#f9a977'][i]+'"/>'+hats[i]+'<path stroke="#292038" stroke-width="4" stroke-linecap="round" d="M17 29v2m14-2v2m-11 6q4 4 8 0" fill="none"/></svg>'
+}
+function hostShop(){
+ if(!guestLink())return
+ const id=state.label||0,day=state.day,tier=repeatTier(id),booked=bookedHost()
+ const list=guestHosts.map((h,i)=>[hostTerms(id,tier,i,true),hostTerms(id,tier,i,false)])
+ const best=list.map(pair=>Math.max(...pair.map(q=>q.host.net)))
+ let index=booked?.index??best.indexOf(Math.max(...best))
+ panel('Guest creators','<section class="repeatDesk"><div><div class="repeatPrices">'+guestHosts.map((h,i)=>
+ '<button data-host="'+i+'">'+h.name+'<span>'+list[i][0].host.fans+' fans</span></button>').join('')+
+ '</div><div id="guestBio"></div></div><div id="guestTerms" aria-live="polite"></div></section>')
+ modal.classList.add('repeatBook')
+ function draw(){
+  const h=guestHosts[index],pair=list[index],q=pair[0],g=q.host
+  for(const el of modal.querySelectorAll('[data-host]'))el.setAttribute('aria-pressed',+el.dataset.host===index)
+  $('guestBio').innerHTML='<div style="display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px;margin-top:5px">'+hostPortrait(index)+'<p><b style="color:'+h.color+'">'+h.name+'</b> · “'+h.line+'”</p></div><p>'+h.fans.map(a=>audiences[a]).join(' / ')+
+  '</p><p>'+g.fans+' of '+q.buyers+' past buyers follow '+h.name+'. '+h.lift+'% of fans order extra, up to one per buyer.</p>'+
+  '<p>One '+currency(q.price)+' offer · '+(q.ordered-g.extra)+' → '+q.ordered+' orders · '+q.returned+' refunds</p>'
+  const args=[id,day,tier].join(',')
+  $('guestTerms').innerHTML='<b>Repeat profit alone · '+plusCash(q.profit-g.net)+'</b><p>Fees due at close. Commission uses all repeat sales after refunds.</p>'+
+  pair.map((x,i)=>{
+   const a=x.host,selected=booked&&booked.index===index&&booked.flat===a.flat
+   return '<div>'+(i?'10% · ':'Flat · ')+currency(a.fee)+' fee → '+plusCash(x.profit)+' profit'+
+   (selected?' · Booked':!booked&&a.net>0?button((i?'10%':'Flat')+' with '+h.name+' · '+plusCash(a.net)+' more','signHost('+args+','+index+','+a.flat+')',x.profit>=pair[1-i].profit):'')+'</div>'
+  }).join('')+(booked?button('Cancel '+guestHosts[booked.index].name+' · Free','signHost('+args+',-1)',false):
+  best[index]<=0?'<p>'+(Math.max(...best)>0?'Try '+guestHosts[best.indexOf(Math.max(...best))].name+'.':'Keep this offer solo. Fees eat the lift.')+'</p>':'')
+ }
+ for(const b of modal.querySelectorAll('[data-host]'))b.onclick=()=>{index=+b.dataset.host;draw()}
+ draw()
 }
 // Mail belongs to the most recent ad cohort of each label, even across office moves.
 function customerMail(r){
