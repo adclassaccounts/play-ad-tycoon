@@ -1702,6 +1702,61 @@ body.three-live dialog.briefRescue button.wide{min-height:44px}
  #modal.firstTicket .punched strong{font-size:12px}
  #modal.firstTicket .firstSummary:has(.ticketResult) details{margin:0}
 }
+
+#modal #testStudio button#testTotal{display:inline-flex;align-items:center;color:#98f5dc;min-height:40px;padding:1px 9px;border-radius:10px;background:#123637;border:1px solid #599e91;gap:8px}
+#testTotal span{font:700 13px system-ui;color:white}
+dialog.adMath{box-sizing:border-box;width:min(440px,96vw);max-height:95dvh;padding:16px;border-radius:20px;background:#101c2d;border:1px solid #45566a;color:#fff7ed;font:600 15px/1.3 system-ui;overscroll-behavior:contain}
+.adMath::backdrop{background:#030b18db}
+.adMath header,.adMath .row,.mathPlay div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.adMath h2{margin:0;font:850 21px/1.1 system-ui;letter-spacing:-.04em}
+.adMath button{border:1px solid #465875;background:#1c2d43;color:inherit;border-radius:11px;min-height:44px;font:750 14px system-ui;padding:5px 10px;cursor:pointer}
+.adMath header button{min-width:44px;font-size:21px}
+.adMath small,.adMath footer,.mathPicks span{color:#cad9eb;font:550 13px/1.3 system-ui}
+.mathPicks{display:grid;gap:5px;margin:10px 0}
+.mathPicks button{display:grid;text-align:left;grid-template-columns:auto max-content;align-items:center}
+.mathPicks strong{grid-column:2;grid-row:1/3;font-size:16px}
+.mathPicks button[aria-pressed=true]{background:#104641;border-color:#96f6d6;box-shadow:inset 4px 0 #96f6d6}
+.mathSlip{font-variant-numeric:tabular-nums}
+.mathSlip .row{padding:2px 0}
+.mathSlip .row:last-child{border-top:1px dashed #60748e;padding-top:6px;margin-top:3px}
+.mathPlay{padding:12px;margin:10px 0;border-radius:12px;background:#081320}
+.mathPlay label b{color:#ffbf79}
+.mathPlay input{width:100%;margin:0;min-height:42px;accent-color:#ffbf79;cursor:pointer}
+.mathPlay output{display:block;color:#99f5d7;min-height:2.6em}
+.mathPlay output[data-loss=true]{color:#ffb59c}
+.mathPlay button{flex:1}
+@media(max-width:365px),(max-height:680px){
+ dialog.adMath{padding:10px;font-size:13px}
+ .adMath h2{font-size:17px}
+ .mathPlay{margin:5px 0;padding:7px}
+ .mathPicks{margin:6px 0;gap:3px}
+ .adMath button{padding:2px 6px}
+}
+@media(orientation:landscape) and (max-height:490px){
+ dialog.adMath{width:min(96vw,800px);display:grid;grid-template-columns:1fr 1fr;column-gap:15px}
+ .adMath header,.adMath small,.mathPicks,.adMath footer{grid-column:1}
+ .mathSlip,.mathPlay{grid-column:2}
+ .mathSlip{grid-row:1/3}
+ .mathPlay{grid-row:3/5}
+}
+
+#testStudio .testPrize{display:inline-block;margin:2px 6px 0 0}
+dialog.adMath small{display:block;letter-spacing:normal;margin:3px 0}
+dialog.adMath .mathPicks button{line-height:1.12;min-height:44px;padding-block:4px}
+dialog.adMath .mathPicks b{font:800 14px/1.15 system-ui}
+dialog.adMath footer{margin:0;padding:0}
+@media(max-height:600px){
+ dialog.adMath{max-height:98dvh;padding:7px 10px}
+ dialog.adMath .mathPicks button{padding-block:2px}
+ dialog.adMath .mathSlip .row{padding:1px 0}
+ dialog.adMath .mathPlay{margin:4px 0}
+ dialog.adMath .mathPlay input{min-height:36px}
+}
+@media(max-width:365px),(max-height:370px){
+ #modal #testStudio button#testTotal{font-size:13px;min-height:36px;padding:0 6px;gap:5px}
+ #testTotal span{font-size:12px}
+ #testStudio .testPrize{font-size:11px;margin-right:0}
+}
 .cupBoard{--cup:#ffad7d;font-size:15px;line-height:1.32}
 .cupBoard.tier1{--cup:#c8dcff}
 .cupBoard.tier2{--cup:#ffdb69}
@@ -6006,6 +6061,7 @@ if(!day&&pendingPerk()){
 panel('Office unlocked!',body+perkOffer(),false);return}
 
 if(r.parts.length>1||day)body+=byAd(r.parts)
+if(r.parts?.length&&r.parts.every(p=>Number.isFinite(p.rev)))body+=button('See the math by ad','explainAds('+r.day+')',false)
 body+='<details '+(tut()?'open':'')+'><summary>Cash breakdown</summary><div class="summary">'+row('Revenue',currency(r.rev))+row('Product & shipping','−'+currency(r.goods))+row('Ads','−'+currency(r.spend))+(r.fee?row('Special expense','−'+currency(r.fee)):'')+row('Day profit',currency(r.profit),r.profit>=0?'green':'red')+'</div></details>'
 if(!day&&!loss&&!tut()&&eventId())body+='<p class="tight"><b class="gold">Tomorrow · '+events[eventId()][0]+'</b><br>'+events[eventId()][1]+'</p>'
 if(loss&&!state.rescue)body+=button('Take one last client','ringDesk()')
@@ -12257,7 +12313,7 @@ function testWall(r){
   const limit=Math.min(state.cash,100000)
   modal.className='director testWall';modal.dataset.close='false'
   modal.innerHTML='<div id="testStudio"><section><small>DAY 2 · '+audiences[r.audience]+' · '+currency(r.spend)+' spent</small>'+
-    '<h2>Which ads stay?</h2><strong id="testTotal">'+plusCash(r.profit)+' profit</strong>'+
+    '<h2>Which ads stay?</h2><button id="testTotal">'+plusCash(r.profit)+' profit <span>See math →</span></button>'+
     (r.prizes.length?'<span class="testPrize">'+r.prizes.join(' · ')+'</span>':'')+
     (raceOpponent()?'<span class="testPrize">'+pace(r.day)+'</span>':'')+
     '<p>'+evidence+'</p><div id="testPrints">'+tested.map((p,i)=>
@@ -12275,6 +12331,7 @@ function testWall(r){
     '<button class="primary" id="applyTest">Save plan &amp; return</button><button id="openFull">Ads Manager →</button></article></div>'
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
+  $('testTotal').onclick=()=>explainAds(r.day)
   const pins=[...modal.querySelectorAll('[data-starter]')],boosts=[...modal.querySelectorAll('[data-lead]')]
   const finish=wall.review($('testPrints'))
   function draw(){
@@ -12323,6 +12380,56 @@ function testWall(r){
   $('applyTest').onclick=()=>apply(false)
   $('openFull').onclick=()=>apply(true)
   draw()
+}
+// Use only the closed receipt. Product, supplier and packing costs can
+// change after this campaign, including between brands.
+function adMath(p, spend=p.spend){
+ const kept=p.profit+p.spend
+ const goods=p.rev-kept
+ const profit=kept-spend
+ const limit=Math.max(25,Math.ceil(Math.max(kept,p.spend)*1.5))
+ return {goods,kept,profit,limit}
+}
+function explainAds(day){
+ const r=state.log.find(row=>row.day===day)
+ if(!r?.parts?.length)return
+ const box=document.createElement('dialog')
+ box.className='adMath'
+ box.setAttribute('aria-labelledby','mathTitle')
+ box.innerHTML='<header><h2 id="mathTitle">What did each ad earn?</h2><button aria-label="Close">×</button></header>'+
+  '<small>Day '+r.day+' · Before staff fees</small>'+
+  '<div class="mathPicks">'+r.parts.map(p=>'<button><b>'+creatives[p.ad][0]+'</b><span>'+p.clicks+' clicks → '+orderCount(p.units)+'</span><strong>'+plusCash(p.profit)+'</strong></button>').join('')+'</div>'+
+  '<div class="mathSlip"></div><div class="mathPlay"><label for="mathSpend">Same orders, <b></b> in ads?</label>'+
+  '<input id="mathSpend" type="range" min="0" step="1">'+
+  '<output aria-live="polite"></output><div><button id="mathZero">Break even</button><button id="mathReset">Actual cost</button></div></div>'+
+  '<footer>Practice only · No cash spent</footer>'
+ const buttons=box.querySelectorAll('.mathPicks button')
+ const slider=box.querySelector('input'),result=box.querySelector('output')
+ function pick(index){
+  const p=r.parts[index],{goods,kept,limit}=adMath(p)
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+  box.querySelector('.mathSlip').innerHTML=row('Sales',currency(p.rev))+row('Product & shipping','−'+currency(goods))+
+    row('Left to cover ads',currency(kept))+row('Ad cost','−'+currency(p.spend))+row('Profit before fees',plusCash(p.profit))
+  slider.max=limit
+  function show(cost){
+   slider.value=cost
+   const {profit}=adMath(p,cost)
+   box.querySelector('label b').textContent=currency(cost)
+   result.dataset.loss=profit<0
+   result.textContent=(profit===0?'Break even':currency(Math.abs(profit))+(profit<0?' loss':' profit'))+' · '+
+    (!p.units?'No orders to cover ads':cost===kept?'Ads used all '+currency(kept):(profit<0?'Over':'Under')+' the '+currency(kept)+' break-even cost')
+  }
+  slider.oninput=()=>show(slider.valueAsNumber)
+  box.querySelector('#mathZero').onclick=()=>show(kept)
+  box.querySelector('#mathReset').onclick=()=>show(p.spend)
+  show(p.spend)
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>pick(i))
+ box.querySelector('header button').onclick=()=>box.close()
+ box.onclose=()=>box.remove()
+ document.body.append(box)
+ pick(r.parts.indexOf(r.parts.reduce((a,b)=>a.clicks>=b.clicks?a:b)))
+ box.showModal()
 }
 // Small, in-world alternatives to the full campaign editor and reports.
 function firstPitch(){return !state.rush&&state.day===1&&tut()&&!state.mid}
