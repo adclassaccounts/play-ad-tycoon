@@ -2128,6 +2128,31 @@ body.three-live dialog.pitch .pitchAudience{margin-bottom:5px}
  #caseGame #caseTray button{border-radius:9px}
  #caseGame #caseTray button span{font-size:9px}
 }
+#modal.manager #comparePrices{font-size:14px;color:#124f93;background:#e1efff;border:1px solid #afcff1;padding:6px 10px;min-height:42px}
+#modal.priceTrial{width:min(480px,98vw);padding:18px;max-height:96dvh}
+.priceTrial .trialScale{display:flex;align-items:center;gap:12px;color:#ffca86}
+#modal.priceTrial input{flex:1;min-width:0;accent-color:#7ef6ce;height:44px;padding:0}
+#trialRows{display:grid;gap:6px}
+#modal.priceTrial #trialRows button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:3px;padding:10px 12px;background:#1b3149;border:1px solid #405068;font:750 16px/1.3 system-ui;overflow-wrap:anywhere}
+#modal.priceTrial #trialRows [aria-pressed=true]{background:#14463f;border-color:#76ffd9}
+#modal.priceTrial #trialRows small{letter-spacing:normal;text-transform:none;grid-column:1/-1;font:550 13px/1.3 system-ui;color:#dae4f4}
+#trialRows b{color:#89ffce}
+#trialRows .loss{color:#ffb18f}
+#trialRead{margin:10px 0;color:#eff5ff;font:550 15px/1.4 system-ui}
+#modal.priceTrial .wide{min-height:44px;margin-top:5px}
+@media(max-height:680px),(max-width:370px){
+ #modal.priceTrial{padding:10px 12px}
+ #modal.priceTrial h2{font-size:22px}
+ #modal.priceTrial p,#trialRead{margin:5px 0;font:500 13px/1.3 system-ui}
+ #modal.priceTrial #trialRows button{padding:7px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #modal.priceTrial[open]{width:min(740px,98vw);display:grid;grid-template-columns:1.1fr 1fr;gap:4px 12px}
+ .priceTrial .row{grid-column:1/-1}
+ #trialRows{grid-column:1;grid-row:2/7;align-self:center}
+ #modal.priceTrial .wide{margin:0;padding:5px}
+ #modal.priceTrial p,#trialRead{margin:0}
+}
 body.three-live.lineLive main>:not(#game,#coach){visibility:hidden}
 body.three-live.lineLive #coach{bottom:max(14px,env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);width:min(720px,94vw);padding:13px 18px;background:#0c192bf5;border-color:#7c889042}
 body.three-live.lineLive #live .meters{gap:6px;margin:6px 0}
@@ -4803,6 +4828,68 @@ function supplyResult(r){
   const effect=used?currency(used*30)+' in rush fees avoided.':
     r.offer===2?'Regular stock covered every order.':'Only the travel kit offer uses this stock.'
   return '<p><b class="green">'+label+' · '+used+' of '+capacity+' extra kits used</b><br>'+effect+'</p>'
+}
+// Hold volume fixed so players can see where a larger order stops paying.
+// This never rolls delivery or assumes the discount will convert.
+function priceTrial(units){
+ const spend=state.audience===2?Math.min(state.budget,cap(0,2)):state.budget
+ const bill=spend+(state.fee||0)
+ const ready=stock(),rush=Math.max(0,units-ready)*30
+ const rows=offers.map((o,i)=>({
+  price:o[1],margin:margin(i),need:targetOrders(bill,0,i),
+  profit:units*margin(i)-bill-(i===2?rush:0)
+ }))
+ return {rows,ready,spend,rush,bill}
+}
+function comparePrices(fromManager=false){
+ if(tut()||running||state.mid||state.dispatch||state.rush||state.report)return
+ const q=priceTrial(0)
+ const last=labelHistory(state.label||0).at(-1)?.units
+ const start=last||q.rows[0].need
+ const limit=Math.max(40,q.ready+10,...q.rows.map(r=>r.need+5),start+10)
+ let chosen=state.offer
+ panel('Test prices',
+  '<p>Try the same order count at each price. Demand can change.</p>'+
+  '<div class="trialScale"><strong id="trialCount"></strong><input id="trialRange" type="range" min="0" max="'+limit+'" value="'+start+'" aria-label="Example order count"></div>'+
+  '<div id="trialRows">'+q.rows.map((r,i)=>'<button data-price="'+i+'" '+(i===2&&!has(0)?'disabled':'')+'><span>'+offerLabel(i)+' · '+currency(r.price)+'</span><b></b><small>'+currency(r.margin)+' margin · '+r.need+' to break even</small></button>').join('')+'</div>'+
+  '<div id="trialRead" aria-live="polite"></div><button class="primary wide" id="trialUse"></button>'+
+  '<button class="wide" id="trialBack">'+(fromManager?'Back to ads':'Back to stock')+'</button>')
+ modal.className='priceTrial'
+ const hand=Bench.available()?Bench.create().reward:0
+ const slider=$('trialRange'),tiles=[...modal.querySelectorAll('[data-price]')]
+ function draw(){
+  const n=Number(slider.value),{rows,ready,rush,bill,spend}=priceTrial(n)
+  $('trialCount').textContent=orderCount(n)
+  slider.setAttribute('aria-valuetext',orderCount(n))
+  tiles.forEach((b,i)=>{
+   b.setAttribute('aria-pressed',i===chosen)
+   const amount=b.querySelector('b')
+   amount.textContent=b.disabled?'Locked':plusCash(rows[i].profit)
+   amount.className=rows[i].profit<0?'loss':''
+  })
+  const gap=targetOrders(n*rows[0].margin,0,1)-n
+  const saving=!rush||state.packing||!window.adTycoon3D?'':rush<=240?' Pick up 8 free at the lift to save '+currency(rush)+'.':
+   hand&&(rush<=hand*30||!state.reshoots)?' Pack '+hand+' by hand to save '+currency(Math.min(hand*30,rush))+'.':
+   !state.reshoots?' Pick up 8 free at the lift to save $240.':
+   ' Pack 20 for a reshoot to save '+currency(Math.min(600,rush))+'.'
+  const tip=chosen===2?ready+' kits, then '+currency(rows[2].margin-30)+' margin. '+(rush?currency(rush)+' rush included.'+saving:'No rush fees.'):
+   chosen===1&&!n?'No sales means the entire ad spend is a loss.':chosen===1?'Sell '+gap+' more at the sale price to match full-price profit. Try a meme ad.':
+   'Full price keeps '+currency(rows[0].margin-rows[1].margin)+' more per order. A sale can attract more buyers.'
+  $('trialRead').textContent='Profit after '+currency(spend)+' ads'+(bill>spend?' and '+currency(bill-spend)+' fees':'')+'. '+tip
+  $('trialUse').textContent=chosen===state.offer?'Keep current price':'Use '+currency(rows[chosen].price)+' price'
+ }
+ slider.oninput=draw
+ tiles.forEach((b,i)=>b.onclick=()=>{chosen=i;draw()})
+ function back(){if(fromManager)AM.tab(0);else stockRoom()}
+ $('trialBack').onclick=back
+ $('trialUse').onclick=()=>{
+  if(chosen!==state.offer){
+   if(fromManager)return AM.toggle(chosen)
+   state.offer=chosen;update();tone(550)
+  }
+  back()
+ }
+ draw()
 }
 // Schedule the reveal after delivery has finished. Each order is represented
 // once. For larger runs the same creative can ship several orders together.
@@ -8462,7 +8549,7 @@ function draw(){
  '<div class="mbody"><div class="mtop"><div><b>'+(mid?'Make the call':seen()?'Review your ads':'Account overview')+'</b> <span>'+past+'</span></div>'+(!disable?sel(readOnlyDay?'day'+readOnlyDay:range,[[1,'Yesterday'],[3,'Last 3 days'],[7,'Last 7 days'],[9999,'All days'],...state.log.slice(-21).reverse().map(r=>['day'+r.day,'Day '+r.day])],'AM.window(this.value)','Reporting window'):'')+'</div>'+
  summary(rows)+'<div class="mguide">'+ico('spark')+'<div><strong>'+head+'</strong> '+body+'</div></div>'+
  '<div class="mgrid"><div class="mleft"><div class="mpaper"><div class="mtabs">'+names.map((n,i)=>btn(ico(['camp','users','ad'][i])+n,'AM.tab('+i+')',tab===i?'mselect':'',tut()&&(i===0||seen()&&i!==2))).join('')+'</div>'+
- '<div class="mtools"><b>'+names[tab]+'</b><span class="mfill"></span>'+sel(metric,[[0,'Performance'],[1,'Reach & clicks']],'AM.columns(+this.value)','Columns')+'</div>'+
+ '<div class="mtools">'+(tab===0&&!disable&&!state.rush?btn('Test prices','comparePrices(true)','',false,'id="comparePrices"'):'<b>'+names[tab]+'</b>')+'<span class="mfill"></span>'+sel(metric,[[0,'Performance'],[1,'Reach & clicks']],'AM.columns(+this.value)','Columns')+'</div>'+
  (tab===1?groupPanel():'')+table(rows)+'<div class="mhelp">Tap a name for details. '+(metric?'New reach estimates first views per delivery. A dash means no new reach data.':'Ad profit excludes one-off fees. The account total includes them.')+'</div>'+details(rows)+'</div>'+
  (!tut()&&rows.length?'<div class="mpaper minsight">'+tip('Account check',diagnose(rows))+(sumRows.length?'<div class="mhistory">'+sumRows.map(r=>btn('Day '+r.day+'<b class="'+(r.profit<0?'mneg':'mpos')+'">'+plusCash(r.profit)+'</b>',"AM.window('day"+r.day+"')",'',mid)).join('')+'</div>':'')+'</div>':'')+
  '</div><aside class="mpaper">'+rightPane(rows)+(window.adTycoon3D&&canDirect()?'<div class="spotLink"><b>Street test · '+(activeAds().includes(3)?'On':'Off')+'</b><br>'+(currentSpot()?spotRead(state.spot,state.audience,state.offer):'Direct a six-second spot with Kit.')+'<button onclick="walkToKit()">'+(currentSpot()?'See cut':'Visit Kit')+'</button></div>':'')+(canTrade()?btn('Brand house · Switch products','labelShop()','mportfolio'):'')+(state.popup?tip(accounts[state.popup.i].name+' pop-up',state.popup.left+' in stock at '+currency(popGoods[state.popup.i].prices[state.popup.tier])+'. '+(state.popup.start===state.day?'Two days to sell.':'Final day. Unsold stock expires.')):'')+reshootButton()+briefPanel()+rivalPanel()+'</aside></div></div>'+
@@ -13648,12 +13735,14 @@ function signBrief(cash=true){
 }
 function stockRoom(lift=false){
   if(state.rush||tut()||state.mid)return notice('Finish the campaign first.')
-  const plan='Each travel kit above capacity costs $30 extra. Choose one way to add stock before launch.'
+  const plan=!has(0)?'Unlock travel kits in Shop to sell a bundle for $119.':state.offer!==2?'Your current offer uses no kits. Switch to Travel kit before launch to use today’s stock.':
+    'Keep '+currency(margin())+' per kit before ads, then '+currency(margin()-30)+' after kit '+stock()+'. Extra stock lasts one day.'
   const title=lift?'Freight lift':'Packing bench'
   const supply=window.adTycoon3D?option('Pick up 8 kits','Free','Bring a carton from the lift to the stock shelf.','collectKits()'):''
   const hand=window.adTycoon3D&&Bench.available()?option(state.caseDraft?'Resume packing':'Pack by hand','+'+Bench.create().reward+' kits','Fit all the gear in a carry-on. No cash or reshoots needed.','adTycoon3D.packingBench()'):''
-  const shift=option('Book a shift for 20 kits','1 reshoot',(state.reshoots||0)+' reshoots available.','packKits()',false,!state.reshoots)
+  const shift=option('Book a shift for 20 kits','1 reshoot',state.offer!==2?'Choose the $119 kit in Test prices first.':(state.reshoots||0)+' reshoots available.','packKits()',false,!state.reshoots||state.offer!==2)
   panel(title,badge(stock()+' travel kits ready')+'<p>'+plan+'</p>'+
+    button('Test prices','comparePrices()')+
     (!has(0)?button('Unlock travel kits','storeMenu(false)'):state.packing?badge('Extra stock ready for today'):hand+supply+shift)+
     (has(0)&&window.adTycoon3D?button('Supply shop','storeMenu(false)',false):'')+
     (window.adTycoon3D&&state.log.some(r=>r.parts?.length)?button('Order history','adTycoon3D.freight.line.review()',false):'')+
@@ -13668,7 +13757,7 @@ function collectKits(){
   g.go(g.interactions.find(i=>i.id==='lift'))
 }
 function packKits(){
-  if(tut()||state.rush||running||state.mid||state.dispatch||!has(0)||!state.reshoots||state.packing)return
+  if(tut()||state.rush||running||state.mid||state.dispatch||!has(0)||!state.reshoots||state.packing||state.offer!==2)return
   state.packing=true;state.reshoots--;modal.close();update();chime();notice(stock()+' kits ready for today')
 }
 function closeShift(r){
