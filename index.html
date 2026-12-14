@@ -2983,7 +2983,7 @@ body.three-live #modal.screening{display:block}
 <div id="brand"><canvas id="logo" aria-label="Ad Tycoon • Ad Tycoon"></canvas></div>
 <div id="day" class="box"><i data-icon="sun"></i><span id="date"></span></div>
 <button id="marketPill" hidden aria-label="Today’s market event" onclick="streetResearch(true)"></button>
-<button id="race"><i data-icon="cup"></i><span id="raceName">Daily Rush</span></button><div id="tools"><button class="square" id="audio" aria-label="Turn sound on"></button><button class="square" id="help" aria-label="Game guide and settings"><i data-icon="gear"></i></button></div>
+<button id="race"><i data-icon="cup"></i><span id="raceName">Daily Rush</span></button><div id="tools"><button class="square" id="audio" aria-label="Mute sound"></button><button class="square" id="help" aria-label="Game guide and settings"><i data-icon="gear"></i></button></div>
 <div id="bank" class="box"><div class="label">Cash on hand</div><button class="cash" id="cashDesk" aria-label="View cash statement" onclick="cashDesk()"><i data-icon="money"></i><span id="cash"></span></button>
 <button id="saveFor" hidden></button><div class="row stat line">Revenue<b id="sales"></b></div><div class="row stat">Last profit<b id="profit"></b></div></div>
 <div id="goal" tabindex="0" role="button" aria-label="View milestones" class="box"><div class="label"><i data-icon="cup"></i><span id="stage">Next office</span></div><div id="goalTag">Goals ›</div><div id="objective"></div><div class="track"><div class="fill" id="fill"></div></div><div id="progress"></div></div>
@@ -4641,7 +4641,7 @@ const stories={
 15:['Crowded feed','A competitor copied your ads. Your creator has a fresh set of hooks ready.','Buy new hooks',450,'Reset fatigue on every creative.','reset'],
 18:['Late-night infomercial','There’s a cheap slot on a red-eye flight. Your TV spot can reach sleepy shoppers.','Buy + run TV spot',700,'Get 35% more TV clicks today.','tv'],
 20:['Weekend rush','A last-minute sale could lift orders before the deadline.','Add free gifts',0,'Today only, increase conversions 22% but spend $9 more per order.','gift']}
-const fresh=()=>({day:1,cash:500,revenue:0,staff:[],shop:[],ad:0,second:-1,offer:0,audience:0,pool:0,fatigue:[0,0,0,0,0],budget:50,log:[],lesson:'choose',seed:171,finished:false,fast:false,sound:false,story:'',mid:null,report:false,earned:[],bonus:0,brandMade:false,brand:{name:'Night Shift',product:'NapCap',promise:'Sleep anywhere.',color:'#ff744d'}})
+const fresh=()=>({day:1,cash:500,revenue:0,staff:[],shop:[],ad:0,second:-1,offer:0,audience:0,pool:0,fatigue:[0,0,0,0,0],budget:50,log:[],lesson:'choose',seed:171,finished:false,fast:false,sound:true,story:'',mid:null,report:false,earned:[],bonus:0,brandMade:false,brand:{name:'Night Shift',product:'NapCap',promise:'Sleep anywhere.',color:'#ff744d'}})
 let state=fresh(),campaign=null,rushSave=null,rushBest=null,running=false,started=0,duration=1850,ac,timer,motion=null,legacy=null,best=0
 try{
 let s=decodeCareer(gameStorage().getItem(key));if(s&&s.day)state=s
@@ -13401,16 +13401,24 @@ function mixGains(){
    node.gain.setTargetAtTime(n,t,.018)
  }
 }
-function setAudio(){
+function setAudio(after){
  if(!state.sound){mixGains();return}
  try{
    if(!ac){
      ac=new AudioContext()
      connectMix(ac)
    }
-   if(ac.state==='suspended'||ac.state==='interrupted')ac.resume().catch(()=>{})
-   mixGains()
-   beatAt=ac.currentTime+.2
+   const ready=()=>{
+     if(!state.sound||!ac||ac.state!=='running')return
+     mixGains()
+     if(beatAt<=ac.currentTime)beatAt=ac.currentTime+.2
+     if(after)after()
+   }
+   if(ac.state==='suspended'||ac.state==='interrupted'){
+     ac.resume().then(ready,()=>{})
+   }else{
+     ready()
+   }
  }catch{state.sound=false}
 }
 function chooseLevel(channel,n){
@@ -13456,7 +13464,11 @@ function shiftSound(){
   if(level()>=2&&step===6)note(chord[1]+12,.32,.019)
   beatAt+=step%2?.31:.37;beat++
 }
-window.addEventListener('pointerdown',()=>{if(state.sound&&(!ac||ac.state==='suspended'||ac.state==='interrupted'))setAudio()},{capture:true})
+function unlockAudio(e){
+  if(!state.sound||e?.target?.closest?.('#audio,#mixMaster,#hearLook'))return
+  if(!ac||ac.state==='suspended'||ac.state==='interrupted')setAudio()
+}
+for(const ev of ['pointerdown','touchend','click','keydown'])window.addEventListener(ev,unlockAudio,{capture:true})
 
 function firstSaleSound(){
  quietMusic(1.1)
@@ -13589,7 +13601,9 @@ function soundDesk(){
  refresh()
 }
 function toggleSound(){
- state.sound=!state.sound;setAudio();tone(660);update()
+ state.sound=!state.sound
+ setAudio(state.sound?()=>tone(660):null)
+ update()
 }
 // Illustrated pitch cards and a small campaign receipt for the two training days.
 // The full Ads Manager uses the same ad ids, budgets and saved campaign results.
